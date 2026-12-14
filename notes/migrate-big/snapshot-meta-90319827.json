@@ -1,0 +1,46 @@
+{
+ "chain": "Abstract (2741)",
+ "contract": "0x70023ca63910847a5b945d82c98f2ec5877aa26e",
+ "collection": "Big Neighbors ($BIG)",
+ "block": 90319827,
+ "blockHash": "0x0dcc5d31d5ead274fde56b3311e685c349bd009bfd948d698e1e12faace90731",
+ "blockTimestampUnix": 1797287708,
+ "latestBlockAtRun": 90319887,
+ "totalSupply": 404,
+ "tokensToMint": 404,
+ "holders": 95,
+ "bucketsTokens": {
+  "deployer8": 72,
+  "agw_to_signer": 221,
+  "eoa_as_is": 111
+ },
+ "bucketsHolders": {
+  "deployer8": 8,
+  "agw_to_signer": 64,
+  "eoa_as_is": 23
+ },
+ "deployer8": {
+  "mintTo": "0xCa89AE48a5C61D13E78236DAA4Ac29EE588ea475",
+  "tokens": 72,
+  "perWallet": {
+   "0xdf026127e29684580ef2f28bd61b6dc2fee075f9": 13,
+   "0x9cb1bb4975b1235d17994cade56cfeae2b770b02": 10,
+   "0xa7163c783ecd38e1af5be6cd189321f9e1582703": 4,
+   "0xa9488c2107ddaeaaca777f49e5f42b64b8d2d95c": 15,
+   "0x36a11bf84c52f61900ca06d66d9629343baf1ed2": 12,
+   "0x4dc48067ed183701c4e20d52e2fe7dbcef526c8c": 6,
+   "0xb55f74b75c7279a0ad017f6a4d373b1c792af589": 11,
+   "0x39cd8518433db43fb905395a86cf8a3eb3e26aa0": 1
+  }
+ },
+ "tokensToConsolidationAddressTotal": 73,
+ "uniqueMintRecipients": 87,
+ "agwSignersSharedByMultipleAGWs": {},
+ "overrides": [
+  {
+   "tokenId": 80,
+   "override": "0x730aa9d96bd9402ca8db8ac0209141bad5678433->0xca89ae48a5c61d13e78236daa4ac29ee588ea475: MC-approved: signer 0x730a has 7702 sweeper delegate on Base; hold for holder at 0xCa89"
+  }
+ ],
+ "anomalies": []
+}

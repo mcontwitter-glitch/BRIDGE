@@ -38,6 +38,7 @@ contract BigNeighborsFork is Test {
         bytes32 peerBefore = m.peers(30324);
         uint32 eidBefore = m.localEid();
         assertEq(m.owner(), OWNER);
+        if (m.collectionOf(BIG) != address(0)) { console2.log("Phase 1 already live on Base: pre-upgrade test skipped"); vm.skip(true); }
         assertEq(m.collectionOf(BIG), address(0));
 
         // 1) upgrade over the live proxy
@@ -121,5 +122,46 @@ contract BigNeighborsFork is Test {
             (address[] memory t1, uint256[] memory i1) = _batch(1);
             vm.prank(OWNER); vm.expectRevert(); m.ownerMintBigNeighbors(t1, i1); // re-mint reverts
         }
+    }
+
+    /// After MC signed Phase 1 on mainnet: no upgrade/prepare here. Checks live state, then mints every prepared batch on the fork.
+    function test_postPhase1Mint() public {
+        vm.createSelectFork(vm.envOr("BN_BASE_RPC", string("https://mainnet.base.org")), vm.envUint("BN_FORK_BLOCK"));
+        vm.setEvmVersion("prague");
+        address twin = m.collectionOf(BIG);
+        if (twin == address(0)) { console2.log("Phase 1 not live yet: post-Phase-1 test skipped"); vm.skip(true); }
+        console2.log("fork block", block.number);
+        console2.log("live impl", address(uint160(uint256(vm.load(PROXY, 0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc)))));
+        assertEq(twin, 0x831c2C40A2C450c2C7e4266e1BD4Ed21BcF00BC5);
+        ITwinBN T = ITwinBN(twin);
+        assertEq(m.owner(), OWNER); assertEq(T.name(), "Big Neighbors"); assertEq(T.symbol(), "$BIG");
+        assertTrue(T.hasRole(bytes32(0), OWNER)); assertTrue(T.hasRole(MINTER_ROLE, PROXY));
+        address[] memory oneTo = new address[](1); oneTo[0] = address(0x1234);
+        uint256[] memory oneId = new uint256[](1); oneId[0] = 404;
+        vm.prank(OWNER); vm.expectRevert(abi.encodeWithSelector(NftTwinMinterUpgradeable.BadSnapshotId.selector, 404)); m.ownerMintBigNeighbors(oneTo, oneId);
+        oneId[0] = 0;
+        vm.prank(address(0xBEEF));
+        vm.expectRevert(abi.encodeWithSelector(Ownable.OwnableUnauthorizedAccount.selector, address(0xBEEF)));
+        m.ownerMintBigNeighbors(oneTo, oneId);
+        uint256 nb = vm.envOr("BN_NBATCH", uint256(0));
+        require(nb > 0, "no batches prepared");
+        uint256 total; uint256 count;
+        for (uint256 n = 1; n <= nb; n++) {
+            (address[] memory to, uint256[] memory ids) = _batch(n);
+            vm.prank(OWNER);
+            uint256 g = gasleft(); m.ownerMintBigNeighbors(to, ids); g = g - gasleft();
+            total += g; count += ids.length;
+            console2.log("batch", n, ids.length);
+            console2.log("  exec gas", g, "per token", g / ids.length);
+            assertLt(g, 16_000_000);
+            for (uint256 i; i < ids.length; i++) {
+                assertEq(T.ownerOf(ids[i]), to[i]);
+                assertEq(T.tokenURI(ids[i]), string.concat(PREFIX, vm.toString(ids[i])));
+            }
+        }
+        assertEq(count, 404);
+        console2.log("tokens", count, "avg exec gas/token", total / count);
+        (address[] memory t1, uint256[] memory i1) = _batch(1);
+        vm.prank(OWNER); vm.expectRevert(); m.ownerMintBigNeighbors(t1, i1);
     }
 }

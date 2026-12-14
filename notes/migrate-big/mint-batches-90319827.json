@@ -1,0 +1,34 @@
+{
+ "snapshotBlock": 90319827,
+ "selector": "0x3a06b7db",
+ "batches": [
+  {
+   "n": 1,
+   "count": 101,
+   "firstId": 0,
+   "lastId": 100,
+   "keccak": "0x57366600442d42729886cc71820976a4722d75152701000158d922058241179b"
+  },
+  {
+   "n": 2,
+   "count": 101,
+   "firstId": 101,
+   "lastId": 201,
+   "keccak": "0xd409d4363a8ce52f0437de07c2231506fb212007926fd28a7ede31d4b3a9ff18"
+  },
+  {
+   "n": 3,
+   "count": 101,
+   "firstId": 202,
+   "lastId": 302,
+   "keccak": "0xfb088915e24d66073f7df30966bf85fdca4f8ce3a119068c13b168eeaab228d0"
+  },
+  {
+   "n": 4,
+   "count": 101,
+   "firstId": 303,
+   "lastId": 403,
+   "keccak": "0x918ec300a187e2ba3b375a9d81e0946a024757a3a1bba3c38b485a175d8cee10"
+  }
+ ]
+}

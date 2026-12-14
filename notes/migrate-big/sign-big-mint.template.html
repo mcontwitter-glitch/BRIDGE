@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Big Neighbors ($BIG): Abstract → Base · Phase 2 mint (MetaMask signing)</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+ body{font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;margin:0;background:#f5f6f8;color:#111}
+ header{background:#111;color:#fff;padding:14px 20px} header h1{margin:0;font-size:18px}
+ main{max-width:980px;margin:0 auto;padding:16px}
+ .card{background:#fff;border:1px solid #ddd;border-radius:8px;padding:14px 16px;margin:12px 0}
+ .phase h2{margin:0 0 4px;font-size:16px}
+ .chain{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:10px;margin-left:6px;background:#dbe7ff;color:#0b3fa8}
+ .row{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid #eee;flex-wrap:wrap}
+ .lbl{flex:1 1 320px} .st{flex:0 0 280px;font-family:ui-monospace,Menlo,monospace;font-size:12px;word-break:break-all}
+ button{font:inherit;padding:6px 12px;border-radius:6px;border:1px solid #888;background:#fff;cursor:pointer}
+ button.primary{background:#111;color:#fff;border-color:#111} button:disabled{opacity:.4;cursor:not-allowed}
+ .idle{color:#666}.pending{color:#b26b00}.confirmed{color:#0a7a32}.failed{color:#c00}
+ .err{background:#fde2e2;border:1px solid #c00;padding:10px 12px;border-radius:6px;margin:8px 0}
+ .ok{background:#e3f7e9;border:1px solid #0a7a32;padding:10px 12px;border-radius:6px;margin:8px 0}
+ .big{font-size:15px;font-weight:600} .small{font-size:12px;color:#444}
+ code{font-family:ui-monospace,Menlo,monospace;font-size:12px;word-break:break-all}
+ #log{font-family:ui-monospace,Menlo,monospace;font-size:12px;max-height:240px;overflow:auto;white-space:pre-wrap;background:#fafafa;border:1px solid #eee;padding:8px}
+</style>
+</head>
+<body>
+<header><h1>Big Neighbors ($BIG): Abstract → Base · Phase 2: mint 404 tokens</h1></header>
+<main>
+<div id="libErr" class="err" style="display:none">The ethers.js library is missing from this page. Reload it.</div>
+<div id="dataErr" class="err" style="display:none"></div>
+<div class="card">
+  <div class="row"><div class="lbl"><b>Wallet</b><br><span id="acct">not connected</span></div>
+  <div class="st">chainId: <span id="chain">–</span></div>
+  <button id="connectBtn" class="primary">Connect MetaMask</button></div>
+  <div id="acctWarn" class="err" style="display:none"></div>
+  <div id="noEth" class="err" style="display:none">No MetaMask found in this browser.</div>
+  <div class="small">Required signer: <code id="ownerLbl"></code>. Every transaction is on Base (8453). The page asks MetaMask to add or switch to Base.</div>
+</div>
+<div class="card phase">
+  <h2>Phase 2: <code>ownerMintBigNeighbors(to[], ids[])</code> <span class="chain">Base · 8453</span></h2>
+  <div class="small">Minter proxy <code id="proxyLbl"></code> → twin <code id="twinLbl"></code>.<br>
+  Abstract snapshot block <b id="snapLbl"></b>: <b id="totLbl"></b> tokens (IDs 0–403) in <span id="nbLbl"></span> batches.
+  Before each send, the page reads every ID in the batch on Base (already-minted IDs are skipped or flagged), dry-runs the call from your wallet, and caps gas at 16M.</div>
+  <div class="big" style="margin-top:8px">On Base now: <span id="mintedCount">–</span> / <span id="totLbl2"></span> minted · <span id="batchDone">0</span> / <span id="nbLbl2"></span> batches done</div>
+  <div id="rows"></div>
+  <div class="row"><div class="lbl">"Run all remaining" signs the batches in order and waits for each receipt before the next.</div>
+  <button id="runAll" class="primary">Run all remaining</button><button id="stopBtn">Stop after current</button><button id="refreshBtn">Re-read Base</button></div>
+  <div id="summary" style="display:none"></div>
+</div>
+<div class="card"><b>Log</b><div id="log"></div></div>
+</main>
+<script>
+const D = /*__MINT_DATA__*/null;
+const BASE = { chainId: 8453, hex: '0x2105', chainName: 'Base', rpcUrls: ['https://mainnet.base.org'], blockExplorerUrls: ['https://basescan.org'], nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 } };
+const MC3 = '0xcA11bde05977b3631167028862bE2a173976CA11';
+const MAX_GAS = 16000000n;
+const LS = 'bigneighbors-mint-' + (D ? D.snapshotBlock : 'x');
+const $ = (id) => document.getElementById(id);
+const lsGet = () => { try { return JSON.parse(localStorage.getItem(LS) || '{}'); } catch { return {}; } };
+let st = lsGet();
+const lsSet = () => { try { localStorage.setItem(LS, JSON.stringify(st)); } catch {} };
+let account = null, busy = false, stopReq = false, dataOk = false, read = null, I = null, M = null;
+let chainState = {};   // n -> { minted, correct, wrong: [ids], known: bool }
+function log(m) { const l = $('log'); l.textContent += new Date().toLocaleTimeString() + '  ' + m + '\n'; l.scrollTop = l.scrollHeight; }
+const link = (h) => (typeof h === 'string' && h.length > 16) ? '<a target="_blank" rel="noopener" href="https://basescan.org/tx/' + h + '">' + h.slice(0, 10) + '…' + h.slice(-6) + '</a>' : '(no hash yet)';
+function setSt(id, cls, html) { const e = $(id); if (!e) return; e.className = 'st ' + cls; e.innerHTML = html; }
+const ownerOk = () => !!(account && D && account.toLowerCase() === D.owner.toLowerCase());
+const errMsg = (e) => String((e && (e.shortMessage || e.reason || e.message)) || e || 'error').slice(0, 220);
+const bs = (n) => (st[n] = st[n] || {});
+
+// ---------- on-chain reads ----------
+async function readBatch(b) {
+  // ownerOf for every id via Multicall3.aggregate3 (allowFailure): minted ids and whether they went to the planned wallet
+  const calls = b.ids.map(id => ({ target: D.twin, allowFailure: true, callData: I.encodeFunctionData('ownerOf', [id]) }));
+  const res = M.decodeFunctionResult('aggregate3', await read.call({ to: MC3, data: M.encodeFunctionData('aggregate3', [calls]) }))[0];
+  let minted = 0, correct = 0; const wrong = [];
+  res.forEach((r, k) => { if (r.success && r.returnData && r.returnData.length >= 66) { minted++; const o = I.decodeFunctionResult('ownerOf', r.returnData)[0];
+    if (o.toLowerCase() === b.to[k].toLowerCase()) correct++; else wrong.push(b.ids[k]); } });
+  chainState[b.n] = { minted, correct, wrong, known: true };
+  return chainState[b.n];
+}
+async function refresh() {
+  if (!dataOk || !read) return;
+  for (const b of D.batches) { try { await readBatch(b); } catch (e) { chainState[b.n] = { known: false }; log('read error batch ' + b.n + ': ' + errMsg(e)); } }
+}
+const batchDone = (b) => !!(chainState[b.n] && chainState[b.n].known && chainState[b.n].minted === b.count);
+
+function render() {
+  if (!D) return;
+  const ok = ownerOk() && !busy && dataOk;
+  let minted = 0, done = 0, known = true;
+  for (const b of D.batches) {
+    const c = chainState[b.n] || {}; const s = st[b.n] || {};
+    if (c.known) minted += c.minted; else known = false;
+    if (batchDone(b)) { done++; setSt('st-' + b.n, c.correct === b.count ? 'confirmed' : 'failed', (c.correct === b.count ? '✓ all ' + b.count + ' minted to the planned wallets' : '⚠ minted, but ' + (c.wrong || []).length + ' owner(s) differ: ' + (c.wrong || []).slice(0, 5).join(',')) + (s.hash ? ' · ' + link(s.hash) : '')); }
+    else if (s.status === 'pending') setSt('st-' + b.n, 'pending', 'pending ' + link(s.hash));
+    else if (c.known && c.minted > 0) setSt('st-' + b.n, 'failed', 'partial: ' + c.minted + '/' + b.count + ' already on Base. Ask your assistant before sending.');
+    else if (s.status === 'failed') setSt('st-' + b.n, 'failed', 'failed' + (s.hash ? ' ' + link(s.hash) : '') + (s.err ? ': ' + s.err : ''));
+    else setSt('st-' + b.n, 'idle', c.known ? 'idle: 0/' + b.count + ' on Base' : 'idle (Base not read yet)');
+    const btn = $('btn-' + b.n); if (btn) btn.disabled = !ok || batchDone(b) || (c.known && c.minted > 0) || !c.known;
+  }
+  $('mintedCount').textContent = known ? minted.toLocaleString() : (minted ? minted + '+' : '–');
+  $('batchDone').textContent = done;
+  $('runAll').disabled = !ok || done === D.batches.length;
+  $('stopBtn').disabled = !busy;
+  $('refreshBtn').disabled = busy || !dataOk;
+  const all = done === D.batches.length;
+  const correctAll = D.batches.reduce((a, b) => a + ((chainState[b.n] || {}).correct || 0), 0);
+  $('summary').style.display = all ? 'block' : 'none';
+  if (all) $('summary').innerHTML = correctAll === D.totalTokens
+    ? '<div class="ok big">✅ All ' + D.totalTokens + ' Big Neighbors are minted on Base, each to its planned wallet (read from Base). Tell your assistant so it can run the full verification.</div>'
+    : '<div class="err big">All batches show minted, but only ' + correctAll + ' / ' + D.totalTokens + ' owners match the plan. Tell your assistant.</div>';
+}
+async function guard(fn) { if (busy) return; busy = true; render(); try { await fn(); } catch (e) { log('ERROR: ' + errMsg(e)); } finally { busy = false; try { await refresh(); } catch {} render(); } }
+
+// ---------- wallet ----------
+function eth() { return window.ethereum; }
+async function connect() {
+  if (!eth()) { $('noEth').style.display = 'block'; return; }
+  await onAccounts(await eth().request({ method: 'eth_requestAccounts' }));
+  $('chain').textContent = parseInt(await eth().request({ method: 'eth_chainId' }), 16);
+}
+async function onAccounts(accs) {
+  account = accs && accs[0] ? accs[0] : null; $('acct').textContent = account || 'not connected';
+  if (account && !ownerOk()) { $('acctWarn').style.display = 'block'; $('acctWarn').innerHTML = '⚠️ Connected account is <code>' + account + '</code>, but every batch must be signed by <code>' + D.owner + '</code>. Switch accounts in MetaMask.'; }
+  else $('acctWarn').style.display = 'none';
+  render();
+}
+async function ensureBase() {
+  let cur = parseInt(await eth().request({ method: 'eth_chainId' }), 16);
+  if (cur === 8453) return;
+  log('Asking MetaMask to switch to Base (8453)…');
+  try { await eth().request({ method: 'wallet_switchEthereumChain', params: [{ chainId: BASE.hex }] }); }
+  catch (e) {
+    const code = e && (e.code ?? (e.data && e.data.originalError && e.data.originalError.code));
+    if (code === 4902 || code === -32603 || /Unrecognized chain|not been added/i.test((e && e.message) || '')) {
+      log('Base is not in MetaMask yet, adding it…');
+      await eth().request({ method: 'wallet_addEthereumChain', params: [{ chainId: BASE.hex, chainName: BASE.chainName, rpcUrls: BASE.rpcUrls, blockExplorerUrls: BASE.blockExplorerUrls, nativeCurrency: BASE.nativeCurrency }] });
+      await eth().request({ method: 'wallet_switchEthereumChain', params: [{ chainId: BASE.hex }] });
+    } else throw e;
+  }
+  cur = parseInt(await eth().request({ method: 'eth_chainId' }), 16);
+  if (cur !== 8453) throw new Error('MetaMask is on chain ' + cur + ', expected 8453');
+  $('chain').textContent = cur;
+}
+
+// ---------- mint ----------
+async function sendBatch(b) {
+  if (!dataOk) throw new Error('page data failed its self-check');
+  if (!ownerOk()) throw new Error('wrong account');
+  const c = await readBatch(b); render();
+  if (c.minted === b.count) { log('Batch ' + b.n + ' is already fully minted on Base, skipping.'); return true; }
+  if (c.minted > 0) { const s = bs(b.n); s.status = 'failed'; s.err = c.minted + '/' + b.count + ' ids already minted: partial state, ask your assistant'; lsSet(); log('Batch ' + b.n + ': ' + s.err); return false; }
+  const data = I.encodeFunctionData('ownerMintBigNeighbors', [b.to, b.ids]);
+  if (data !== b.data || ethers.keccak256(data) !== b.keccak) throw new Error('batch ' + b.n + ' calldata mismatch');
+  try { await read.call({ from: D.owner, to: D.proxy, data }); }
+  catch (e) { const s = bs(b.n); s.status = 'failed'; s.err = 'dry-run reverted: ' + errMsg(e); lsSet(); log('Batch ' + b.n + ' dry-run reverted: ' + errMsg(e)); return false; }
+  await ensureBase();
+  const provider = new ethers.BrowserProvider(eth(), 'any');
+  const signer = await provider.getSigner();
+  if ((await signer.getAddress()).toLowerCase() !== D.owner.toLowerCase()) throw new Error('MetaMask signer is not ' + D.owner);
+  const est = await provider.estimateGas({ from: D.owner, to: D.proxy, data, value: 0n });
+  if (est > MAX_GAS) throw new Error('gas estimate ' + est + ' exceeds cap ' + MAX_GAS);
+  let gasLimit = est * 12n / 10n; if (gasLimit > MAX_GAS) gasLimit = MAX_GAS;
+  log('Batch ' + b.n + ' (ids ' + b.firstId + '–' + b.lastId + '): estimated gas ' + est + ', limit ' + gasLimit + '. Confirm in MetaMask…');
+  const s = bs(b.n); s.status = 'pending'; delete s.err; delete s.hash; lsSet(); render();
+  try {
+    const resp = await signer.sendTransaction({ to: D.proxy, data, value: 0n, gasLimit });
+    s.hash = resp.hash; lsSet(); render(); log('Batch ' + b.n + ' submitted ' + resp.hash);
+    const rcpt = await resp.wait(1);
+    if (!rcpt || rcpt.status !== 1) throw new Error('transaction reverted');
+    s.status = 'confirmed'; lsSet(); log('Batch ' + b.n + ' confirmed in block ' + rcpt.blockNumber);
+    await readBatch(b); render(); return true;
+  } catch (e) { s.status = 'failed'; s.err = errMsg(e); lsSet(); log('Batch ' + b.n + ' failed: ' + errMsg(e)); return false; }
+}
+async function runAll() {
+  stopReq = false;
+  for (const b of D.batches) {
+    if (batchDone(b)) continue;
+    if (stopReq) { log('Stopped.'); break; }
+    if (!(await sendBatch(b))) { log('Run-all stopped at batch ' + b.n + '.'); break; }
+  }
+  await refresh();
+  if (D.batches.every(batchDone)) log('All ' + D.batches.length + ' batches are minted on Base.');
+}
+
+// ---------- boot ----------
+function selfCheck() {
+  // Re-encode every batch from its to[]/ids[] and compare with the embedded fork-tested calldata + keccak.
+  let total = 0;
+  for (const b of D.batches) {
+    if (b.to.length !== b.ids.length || b.ids.length !== b.count) throw new Error('batch ' + b.n + ' length mismatch');
+    const data = I.encodeFunctionData('ownerMintBigNeighbors', [b.to, b.ids]);
+    if (data !== b.data) throw new Error('batch ' + b.n + ' re-encoded calldata differs from the embedded one');
+    if (ethers.keccak256(data) !== b.keccak) throw new Error('batch ' + b.n + ' calldata keccak mismatch');
+    if (!data.startsWith(D.selector)) throw new Error('batch ' + b.n + ' selector mismatch');
+    total += b.count;
+  }
+  if (total !== D.totalTokens) throw new Error('token total ' + total + ' != ' + D.totalTokens);
+}
+window.addEventListener('DOMContentLoaded', () => {
+  if (!D) { document.body.innerHTML = '<p>Page data missing.</p>'; return; }
+  $('ownerLbl').textContent = D.owner; $('proxyLbl').textContent = D.proxy; $('twinLbl').textContent = D.twin;
+  $('snapLbl').textContent = D.snapshotBlock; $('totLbl').textContent = D.totalTokens; $('totLbl2').textContent = D.totalTokens;
+  $('nbLbl').textContent = D.batches.length; $('nbLbl2').textContent = D.batches.length;
+  $('rows').innerHTML = D.batches.map(b => '<div class="row"><div class="lbl"><b>Batch ' + b.n + '</b>: ' + b.count + ' tokens, IDs ' + b.firstId + '–' + b.lastId +
+    '<br><span class="small">calldata keccak <code>' + b.keccak.slice(0, 18) + '…</code></span></div><div class="st idle" id="st-' + b.n + '">idle</div><button id="btn-' + b.n + '">Mint batch ' + b.n + '</button></div>').join('');
+  D.batches.forEach(b => { $('btn-' + b.n).onclick = () => guard(() => sendBatch(b)); });
+  $('connectBtn').onclick = connect;
+  $('runAll').onclick = () => guard(runAll);
+  $('stopBtn').onclick = () => { stopReq = true; log('Stop requested: stopping after the current batch.'); };
+  $('refreshBtn').onclick = () => guard(async () => { log('Re-reading Base…'); });
+  render();
+  if (!window.ethers) { $('libErr').style.display = 'block'; return; }
+  (async () => {
+    try {
+      I = new ethers.Interface(['function ownerMintBigNeighbors(address[],uint256[])', 'function ownerOf(uint256) view returns (address)']);
+      M = new ethers.Interface(['function aggregate3((address target,bool allowFailure,bytes callData)[] calls) payable returns ((bool success,bytes returnData)[] returnData)']);
+      read = new ethers.JsonRpcProvider(BASE.rpcUrls[0], 8453, { staticNetwork: true });
+      log('ethers ' + ethers.version + ' loaded. Checking embedded batches…');
+      try { selfCheck(); dataOk = true; log('Self-check OK: ' + D.batches.length + ' batches, ' + D.totalTokens + ' tokens, calldata matches the fork-tested batches.'); }
+      catch (e) { dataOk = false; $('dataErr').style.display = 'block'; $('dataErr').textContent = 'Page data self-check failed: ' + errMsg(e) + '. Do not sign; tell your assistant.'; log('SELF-CHECK FAILED: ' + errMsg(e)); }
+      if (!eth()) $('noEth').style.display = 'block';
+      else {
+        eth().on && eth().on('accountsChanged', onAccounts);
+        eth().on && eth().on('chainChanged', (c) => { $('chain').textContent = parseInt(c, 16); });
+        try { const accs = await eth().request({ method: 'eth_accounts' }); if (accs && accs.length) { await onAccounts(accs); $('chain').textContent = parseInt(await eth().request({ method: 'eth_chainId' }), 16); } } catch {}
+      }
+      log('Reading Base…');
+      await refresh(); render();
+      log('Base state loaded.'); window.__bnMintLoaded = true;
+    } catch (e) { log('ERROR during startup: ' + errMsg(e)); render(); }
+  })();
+});
+__CLOSE_SCRIPT__
+</body>
+</html>

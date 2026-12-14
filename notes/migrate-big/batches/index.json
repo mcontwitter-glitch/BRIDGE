@@ -1,0 +1,30 @@
+[
+ {
+  "batch": 1,
+  "count": 101,
+  "firstId": 0,
+  "lastId": 100,
+  "calldataBytes": 6596
+ },
+ {
+  "batch": 2,
+  "count": 101,
+  "firstId": 101,
+  "lastId": 201,
+  "calldataBytes": 6596
+ },
+ {
+  "batch": 3,
+  "count": 101,
+  "firstId": 202,
+  "lastId": 302,
+  "calldataBytes": 6596
+ },
+ {
+  "batch": 4,
+  "count": 101,
+  "firstId": 303,
+  "lastId": 403,
+  "calldataBytes": 6596
+ }
+]

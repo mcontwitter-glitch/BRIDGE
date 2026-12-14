@@ -5,3 +5,9 @@ recipients-by-wallet-*.csv
 snapshot-meta-*.json
 batches/
 sign-big-phase1.html
+sign-big-mint.html
+# committed: the authoritative late snapshot (MC-confirmed) behind docs/big-mint.html
+!recipients-90319827.csv
+!recipients-by-wallet-90319827.csv
+!snapshot-meta-90319827.json
+!batches/
