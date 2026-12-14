@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Big Neighbors ($BIG): Abstract → Base · Phase 1 (MetaMask signing)</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+ body{font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;margin:0;background:#f5f6f8;color:#111}
+ header{background:#111;color:#fff;padding:14px 20px} header h1{margin:0;font-size:18px}
+ main{max-width:980px;margin:0 auto;padding:16px}
+ .card{background:#fff;border:1px solid #ddd;border-radius:8px;padding:14px 16px;margin:12px 0}
+ .phase h2{margin:0 0 4px;font-size:16px}
+ .chain{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:10px;margin-left:6px}
+ .base{background:#dbe7ff;color:#0b3fa8}
+ .row{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid #eee;flex-wrap:wrap}
+ .lbl{flex:1 1 320px} .st{flex:0 0 280px;font-family:ui-monospace,Menlo,monospace;font-size:12px;word-break:break-all}
+ button{font:inherit;padding:6px 12px;border-radius:6px;border:1px solid #888;background:#fff;cursor:pointer}
+ button.primary{background:#111;color:#fff;border-color:#111} button:disabled{opacity:.4;cursor:not-allowed}
+ .idle{color:#666}.pending{color:#b26b00}.confirmed{color:#0a7a32}.failed{color:#c00}
+ .warn{background:#fff3cd;border:1px solid #e0b100;padding:10px 12px;border-radius:6px;margin:8px 0}
+ .err{background:#fde2e2;border:1px solid #c00;padding:10px 12px;border-radius:6px;margin:8px 0}
+ .ok{background:#e3f7e9;border:1px solid #0a7a32;padding:10px 12px;border-radius:6px;margin:8px 0}
+ .big{font-size:15px;font-weight:600} .small{font-size:12px;color:#444}
+ code{font-family:ui-monospace,Menlo,monospace;font-size:12px;word-break:break-all}
+ #log{font-family:ui-monospace,Menlo,monospace;font-size:12px;max-height:220px;overflow:auto;white-space:pre-wrap;background:#fafafa;border:1px solid #eee;padding:8px}
+</style>
+</head>
+<body>
+<header><h1>Big Neighbors ($BIG): Abstract → Base · Phase 1: set up the Base twin</h1></header>
+<main>
+<div id="libErr" class="err" style="display:none">The ethers.js library did not load from jsDelivr or unpkg. Check your internet connection and reload.</div>
+<div class="card">
+  <div class="row"><div class="lbl"><b>Wallet</b><br><span id="acct">not connected</span></div>
+  <div class="st">chainId: <span id="chain">–</span></div>
+  <button id="connectBtn" class="primary">Connect MetaMask</button></div>
+  <div id="acctWarn" class="err" style="display:none"></div>
+  <div id="noEth" class="err" style="display:none">No MetaMask found in this browser.</div>
+  <div class="small">Required signer: <code id="ownerLbl"></code>. Every step is on Base (8453); the page asks MetaMask to add or switch to Base.</div>
+</div>
+<div class="card phase">
+  <h2>Phase 1: upgrade the minter + create the Big Neighbors twin <span class="chain base">Base · 8453</span></h2>
+  <div class="small">Minter proxy <code id="proxyLbl"></code> · origin (Abstract) <code id="originLbl"></code>.<br>
+  No minting happens on this page. The mint page is generated later from a late Abstract snapshot.</div>
+  <div class="row"><div class="lbl"><b>1a.</b> Deploy the new <code>NftTwinMinterUpgradeable</code> implementation (contract creation, <span id="bcLen"></span> bytes, no constructor args).<br><span class="small">forge artifact <code id="artLbl"></code> · solc <code id="solcLbl"></code> · source sha256 <code id="shaLbl"></code> · bytecode keccak256 <code id="bcHashLbl"></code></span></div><div class="st idle" id="st-deploy">idle</div><button id="btn-deploy">Deploy impl</button></div>
+  <div class="row"><div class="lbl"><b>1b.</b> <code>upgradeToAndCall(newImpl, 0x)</code> on the proxy. newImpl: <code id="implLbl">(set after 1a)</code><br><span class="small">Current impl before upgrade: <code id="oldImplLbl"></code></span></div><div class="st idle" id="st-upgrade">idle</div><button id="btn-upgrade">Upgrade proxy</button></div>
+  <div class="row"><div class="lbl"><b>1c.</b> <code>ownerPrepareBigNeighbors()</code> on the proxy: creates the Base twin collection (admin = your wallet, minter = proxy).<br><span class="small">Twin: <code id="twinLbl">(created in 1c)</code></span></div><div class="st idle" id="st-prepare">idle</div><button id="btn-prepare">Create twin</button></div>
+  <div class="row"><div class="lbl"><b>1d.</b> <code>setNameAndSymbol("Big Neighbors", "$BIG")</code> on the twin.</div><div class="st idle" id="st-name">idle</div><button id="btn-name">Set name</button></div>
+  <div class="row"><div class="lbl"></div><button id="runAll" class="primary">Run all remaining (in order)</button></div>
+  <div id="done" class="ok big" style="display:none">✅ Phase 1 is done on-chain: minter upgraded, twin created, named "Big Neighbors" / "$BIG".<br>Tell your assistant. The late snapshot and the mint page come next.</div>
+</div>
+<div class="card"><b>Log</b><div id="log"></div></div>
+</main>
+<script>
+const D = /*__PHASE1_DATA__*/null;
+const BASE = { chainId: 8453, hex: '0x2105', chainName: 'Base', rpcUrls: ['https://mainnet.base.org'], blockExplorerUrls: ['https://basescan.org'], nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 } };
+const IMPL_SLOT = '0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc';
+const LS = 'bigneighbors-p1';
+const NAME = 'Big Neighbors', SYMBOL = '$BIG';
+const $ = (id) => document.getElementById(id);
+const lsGet = () => { try { return JSON.parse(localStorage.getItem(LS) || '{}'); } catch { return {}; } };
+const lsSet = () => { try { localStorage.setItem(LS, JSON.stringify(st)); } catch {} };
+let account = null, busy = false, st = lsGet();
+let implOnChain = null, upgraded = false, twin = null, named = false, read;
+const ABI = ['function ownerPrepareBigNeighbors() returns (address)', 'function collectionOf(address) view returns (address)', 'function upgradeToAndCall(address,bytes)', 'function owner() view returns (address)',
+  'function setNameAndSymbol(string,string)', 'function name() view returns (string)', 'function symbol() view returns (string)'];
+let I;
+function log(m) { const l = $('log'); l.textContent += new Date().toLocaleTimeString() + '  ' + m + '\n'; l.scrollTop = l.scrollHeight; }
+const link = (h) => '<a target="_blank" rel="noopener" href="https://basescan.org/tx/' + h + '">' + h.slice(0, 10) + '…' + h.slice(-6) + '</a>';
+const addr = (a) => '<a target="_blank" rel="noopener" href="https://basescan.org/address/' + a + '">' + a + '</a>';
+function setSt(id, cls, html) { const e = $(id); e.className = 'st ' + cls; e.innerHTML = html; }
+const ownerOk = () => account && account.toLowerCase() === D.owner.toLowerCase();
+const errMsg = (e) => (e && (e.shortMessage || e.reason || e.message) || String(e)).slice(0, 200);
+
+async function refresh() {
+  try { implOnChain = ethers.getAddress('0x' + (await read.getStorage(D.proxy, IMPL_SLOT)).slice(-40)); } catch { implOnChain = null; }
+  // upgraded = impl changed AND the new function exists (static call from the owner succeeds)
+  upgraded = false;
+  if (implOnChain && implOnChain.toLowerCase() !== D.oldImpl.toLowerCase()) {
+    try { await read.call({ from: D.owner, to: D.proxy, data: I.encodeFunctionData('ownerPrepareBigNeighbors', []) }); upgraded = true; } catch { upgraded = false; }
+  }
+  twin = null;
+  try { const t = I.decodeFunctionResult('collectionOf', await read.call({ to: D.proxy, data: I.encodeFunctionData('collectionOf', [D.origin]) }))[0]; if (t !== ethers.ZeroAddress) twin = ethers.getAddress(t); } catch {}
+  named = false;
+  if (twin) { try {
+    const n = I.decodeFunctionResult('name', await read.call({ to: twin, data: I.encodeFunctionData('name', []) }))[0];
+    const s = I.decodeFunctionResult('symbol', await read.call({ to: twin, data: I.encodeFunctionData('symbol', []) }))[0];
+    named = (n === NAME && s === SYMBOL);
+  } catch {} }
+}
+function stepSt(id, done, doneHtml, sk) {
+  if (done) return setSt(id, 'confirmed', doneHtml + (st[sk + 'Hash'] ? ' · ' + link(st[sk + 'Hash']) : ''));
+  const s = st[sk + 'Status'];
+  if (s === 'pending') setSt(id, 'pending', 'pending ' + link(st[sk + 'Hash']));
+  else if (s === 'failed') setSt(id, 'failed', 'failed' + (st[sk + 'Hash'] ? ' ' + link(st[sk + 'Hash']) : '') + (st[sk + 'Err'] ? ': ' + st[sk + 'Err'] : ''));
+  else setSt(id, 'idle', 'idle');
+}
+function render() {
+  const ok = ownerOk() && !busy;
+  const deployed = !!st.impl || upgraded;
+  $('implLbl').textContent = st.impl || (upgraded ? implOnChain : '(set after 1a)');
+  $('oldImplLbl').textContent = D.oldImpl + (implOnChain ? ' (now: ' + implOnChain + ')' : '');
+  $('twinLbl').innerHTML = twin ? addr(twin) : '(created in 1c)';
+  stepSt('st-deploy', deployed, '✓ ' + (st.impl || implOnChain).slice(0, 12) + '…', 'deploy');
+  stepSt('st-upgrade', upgraded, '✓ proxy runs the new impl', 'upgrade');
+  stepSt('st-prepare', !!twin, '✓ twin ' + (twin || '').slice(0, 12) + '…', 'prepare');
+  stepSt('st-name', named, '✓ "' + NAME + '" / "' + SYMBOL + '"', 'name');
+  $('btn-deploy').disabled = !ok || deployed;
+  $('btn-upgrade').disabled = !ok || !st.impl || upgraded;
+  $('btn-prepare').disabled = !ok || !upgraded || !!twin;
+  $('btn-name').disabled = !ok || !twin || named;
+  $('runAll').disabled = !ok || named;
+  $('done').style.display = (upgraded && twin && named) ? 'block' : 'none';
+}
+async function guard(fn) { if (busy) return; busy = true; render(); try { await fn(); } catch (e) { log('ERROR: ' + errMsg(e)); } finally { busy = false; await refresh().catch(() => {}); render(); } }
+
+function eth() { return window.ethereum; }
+async function connect() {
+  if (!eth()) { $('noEth').style.display = 'block'; return; }
+  await onAccounts(await eth().request({ method: 'eth_requestAccounts' }));
+  $('chain').textContent = parseInt(await eth().request({ method: 'eth_chainId' }), 16);
+}
+async function onAccounts(accs) {
+  account = accs && accs[0] ? accs[0] : null; $('acct').textContent = account || 'not connected';
+  if (account && !ownerOk()) { $('acctWarn').style.display = 'block'; $('acctWarn').innerHTML = '⚠️ Connected account is <code>' + account + '</code>, but every step must be signed by <code>' + D.owner + '</code>. Switch accounts in MetaMask.'; }
+  else $('acctWarn').style.display = 'none';
+  render();
+}
+async function ensureBase() {
+  let cur = parseInt(await eth().request({ method: 'eth_chainId' }), 16);
+  if (cur === 8453) return;
+  log('Asking MetaMask to switch to Base (8453)…');
+  try { await eth().request({ method: 'wallet_switchEthereumChain', params: [{ chainId: BASE.hex }] }); }
+  catch (e) {
+    const code = e && (e.code ?? (e.data && e.data.originalError && e.data.originalError.code));
+    if (code === 4902 || code === -32603 || /Unrecognized chain|not been added/i.test(e.message || '')) {
+      log('Base is not in MetaMask yet, adding it…');
+      await eth().request({ method: 'wallet_addEthereumChain', params: [{ chainId: BASE.hex, chainName: BASE.chainName, rpcUrls: BASE.rpcUrls, blockExplorerUrls: BASE.blockExplorerUrls, nativeCurrency: BASE.nativeCurrency }] });
+      await eth().request({ method: 'wallet_switchEthereumChain', params: [{ chainId: BASE.hex }] });
+    } else throw e;
+  }
+  cur = parseInt(await eth().request({ method: 'eth_chainId' }), 16);
+  if (cur !== 8453) throw new Error('MetaMask is on chain ' + cur + ', expected 8453');
+  $('chain').textContent = cur;
+}
+async function sendTx(sk, tx) {
+  if (!ownerOk()) throw new Error('wrong account');
+  await ensureBase();
+  const provider = new ethers.BrowserProvider(eth(), 'any');
+  const signer = await provider.getSigner();
+  if ((await signer.getAddress()).toLowerCase() !== D.owner.toLowerCase()) throw new Error('MetaMask signer is not ' + D.owner);
+  const req = { data: tx.data, value: 0n }; if (tx.to) req.to = tx.to;
+  const est = await provider.estimateGas({ ...req, from: D.owner });
+  req.gasLimit = est * 12n / 10n;
+  log('Estimated gas ' + est + ', limit ' + req.gasLimit + '. Confirm in MetaMask…');
+  st[sk + 'Status'] = 'pending'; delete st[sk + 'Err'];
+  try {
+    const resp = await signer.sendTransaction(req);
+    st[sk + 'Hash'] = resp.hash; lsSet(); render(); log('Submitted ' + resp.hash);
+    const rcpt = await resp.wait(1);
+    if (!rcpt || rcpt.status !== 1) throw new Error('transaction reverted');
+    st[sk + 'Status'] = 'confirmed'; lsSet(); log('Confirmed in block ' + rcpt.blockNumber);
+    return rcpt;
+  } catch (e) { st[sk + 'Status'] = 'failed'; st[sk + 'Err'] = errMsg(e); lsSet(); throw e; }
+}
+async function deployImpl() {
+  const r = await sendTx('deploy', { data: D.implBytecode });
+  if (!r.contractAddress) throw new Error('no contractAddress in receipt');
+  const code = await read.getCode(r.contractAddress);
+  if (!code || code === '0x') throw new Error('no code at ' + r.contractAddress);
+  st.impl = ethers.getAddress(r.contractAddress); lsSet(); log('New impl ' + st.impl);
+}
+async function upgradeProxy() {
+  if (!st.impl) throw new Error('deploy first');
+  const data = I.encodeFunctionData('upgradeToAndCall', [st.impl, '0x']);
+  if (!data.startsWith(D.upgradeSelector)) throw new Error('selector mismatch');
+  await sendTx('upgrade', { to: D.proxy, data });
+  const slot = ethers.getAddress('0x' + (await read.getStorage(D.proxy, IMPL_SLOT)).slice(-40));
+  if (slot.toLowerCase() !== st.impl.toLowerCase()) throw new Error('impl slot is ' + slot + ', expected ' + st.impl);
+}
+async function prepare() {
+  await refresh(); if (!upgraded) throw new Error('upgrade not detected on-chain yet');
+  if (twin) { log('Twin already exists: ' + twin); return; }
+  if (D.prepareData !== I.encodeFunctionData('ownerPrepareBigNeighbors', [])) throw new Error('calldata mismatch');
+  await sendTx('prepare', { to: D.proxy, data: D.prepareData });
+}
+async function setName() {
+  await refresh(); if (!twin) throw new Error('twin not created yet');
+  const data = I.encodeFunctionData('setNameAndSymbol', [NAME, SYMBOL]);
+  if (data !== D.setNameData) throw new Error('calldata mismatch');
+  await sendTx('name', { to: twin, data });
+}
+async function runAll() {
+  if (!st.impl && !upgraded) await deployImpl();
+  await refresh(); render();
+  if (!upgraded) await upgradeProxy();
+  await refresh(); render();
+  if (!twin) await prepare();
+  await refresh(); render();
+  if (!named) await setName();
+}
+function loadEthers(cb) {
+  if (window.ethers) return cb();
+  const urls = ['https://cdn.jsdelivr.net/npm/ethers@6.13.4/dist/ethers.umd.min.js', 'https://unpkg.com/ethers@6.13.4/dist/ethers.umd.min.js'];
+  const tryN = (i) => { if (i >= urls.length) { $('libErr').style.display = 'block'; return; } const s = document.createElement('script'); s.src = urls[i]; s.onload = () => window.ethers ? cb() : tryN(i + 1); s.onerror = () => tryN(i + 1); document.head.appendChild(s); };
+  tryN(0);
+}
+window.addEventListener('DOMContentLoaded', () => {
+  if (!D) { document.body.innerHTML = '<p>Page data missing.</p>'; return; }
+  $('ownerLbl').textContent = D.owner; $('proxyLbl').textContent = D.proxy; $('originLbl').textContent = D.origin;
+  $('bcLen').textContent = ((D.implBytecode.length - 2) / 2).toLocaleString();
+  $('artLbl').textContent = D.artifact; $('solcLbl').textContent = D.solc; $('shaLbl').textContent = D.implSourceSha256; $('bcHashLbl').textContent = D.implBytecodeKeccak;
+  $('connectBtn').onclick = connect;
+  $('btn-deploy').onclick = () => guard(deployImpl); $('btn-upgrade').onclick = () => guard(upgradeProxy);
+  $('btn-prepare').onclick = () => guard(prepare); $('btn-name').onclick = () => guard(setName); $('runAll').onclick = () => guard(runAll);
+  render();
+  loadEthers(async () => {
+    I = new ethers.Interface(ABI);
+    read = new ethers.JsonRpcProvider(BASE.rpcUrls[0], 8453, { staticNetwork: true });
+    log('ethers ' + ethers.version + ' loaded. Reading Base state…');
+    if (ethers.keccak256(D.implBytecode) !== D.implBytecodeKeccak) { log('ERROR: embedded bytecode hash mismatch'); $('btn-deploy').disabled = true; return; }
+    if (!eth()) $('noEth').style.display = 'block';
+    else {
+      eth().on && eth().on('accountsChanged', onAccounts);
+      eth().on && eth().on('chainChanged', (c) => { $('chain').textContent = parseInt(c, 16); });
+      try { const accs = await eth().request({ method: 'eth_accounts' }); if (accs && accs.length) { await onAccounts(accs); $('chain').textContent = parseInt(await eth().request({ method: 'eth_chainId' }), 16); } } catch {}
+    }
+    await refresh().catch(e => log('read error: ' + e.message)); render(); log('Base state loaded.'); window.__bnLoaded = true;
+  });
+});
+</script>
+</body>
+</html>

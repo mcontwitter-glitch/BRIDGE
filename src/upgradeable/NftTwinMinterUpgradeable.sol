@@ -89,6 +89,12 @@ contract NftTwinMinterUpgradeable is Initializable, OAppConfig, UUPSUpgradeable,
     /// @dev Verified on-chain: Abstract and Base twin tokenURI = this prefix + id.
     string private constant SNAPSHOT_URI_PREFIX = "ipfs://QmeY3guj7YMSDLbByqhU7ESDCXSsXenJtUAaxKKtkerChd/";
 
+    /// @dev Abstract Big Neighbors ($BIG, thirdweb DropERC721). IDs 0-403 (404 minted, ID 0 exists).
+    ///      Constants only: no storage. Verified on Abstract: tokenURI = this prefix + id.
+    address private constant BIG_ORIGIN = 0x70023CA63910847a5b945D82c98F2EC5877aA26E;
+    uint256 private constant BIG_MAX_ID = 403;
+    string private constant BIG_URI_PREFIX = "ipfs://QmQGD4bFtazGHDscNG67VzP2cgu32HDDJtFSTvzAtW6na9/";
+
     /// @custom:oz-upgrades-unsafe-allow constructor
     constructor() Ownable(msg.sender) {
         _disableInitializers();
@@ -315,6 +321,26 @@ contract NftTwinMinterUpgradeable is Initializable, OAppConfig, UUPSUpgradeable,
             if (id == 0 || id > SNAPSHOT_MAX_ID) revert BadSnapshotId(id);
             if (to[i] == address(0)) revert RecipientZero();
             twin.mintWithURI(to[i], id, string.concat(SNAPSHOT_URI_PREFIX, Strings.toString(id)));
+        }
+    }
+
+    /// @notice Owner-only: create (if missing) the Base twin for Abstract Big Neighbors. Returns the twin.
+    /// @dev Reuses the lock path's _collectionFor: "Twin <origin>", admin = owner(), MINTER_ROLE = this.
+    function ownerPrepareBigNeighbors() external onlyOwner nonReentrant returns (address twin) {
+        twin = address(_collectionFor(BIG_ORIGIN));
+    }
+
+    /// @notice Owner-only snapshot re-mint of Abstract Big Neighbors onto this chain's twin (Abstract shutdown).
+    /// @dev IDs 0..BIG_MAX_ID inclusive (ID 0 allowed). Creates the twin if missing. An existing id reverts the batch.
+    function ownerMintBigNeighbors(address[] calldata to, uint256[] calldata ids) external onlyOwner nonReentrant {
+        uint256 n = ids.length;
+        if (n == 0 || n != to.length) revert LengthMismatch();
+        ITwinCollection twin = _collectionFor(BIG_ORIGIN);
+        for (uint256 i; i < n; ++i) {
+            uint256 id = ids[i];
+            if (id > BIG_MAX_ID) revert BadSnapshotId(id);
+            if (to[i] == address(0)) revert RecipientZero();
+            twin.mintWithURI(to[i], id, string.concat(BIG_URI_PREFIX, Strings.toString(id)));
         }
     }
 

@@ -1,0 +1,24 @@
+Compiling 61 files with Solc 0.8.24
+Solc 0.8.24 finished in 12.97s
+Compiler run successful with warnings:
+Ran 1 test for notes/migrate-big/test/BigNeighbors.fork.t.sol:BigNeighborsFork
+[PASS] test_upgradePrepareMint() (gas: 59444368)
+Logs:
+  fork block 70472995
+  current impl 0xC76ef1467dB9C8dd0c924dBfb4Db0b276d65f8e0
+  impl creation bytes 21763
+  new impl runtime size 21447
+  twin (fork address) 0x831c2C40A2C450c2C7e4266e1BD4Ed21BcF00BC5
+  batch 1 101
+    exec gas 10504680 per token 104006
+  batch 2 101
+    exec gas 10579289 per token 104745
+  batch 3 101
+    exec gas 10314191 per token 102120
+  batch 4 101
+    exec gas 10266123 per token 101644
+  tokens 404 avg exec gas/token 103129
+  tokenURI(0) ipfs://QmQGD4bFtazGHDscNG67VzP2cgu32HDDJtFSTvzAtW6na9/0
+  tokenURI(403) ipfs://QmQGD4bFtazGHDscNG67VzP2cgu32HDDJtFSTvzAtW6na9/403
+Suite result: ok. 1 passed; 0 failed; 0 skipped; finished in 13.68s (13.68s CPU time)
+Ran 1 test suite in 13.68s (13.68s CPU time): 1 tests passed, 0 failed, 0 skipped (1 total tests)
