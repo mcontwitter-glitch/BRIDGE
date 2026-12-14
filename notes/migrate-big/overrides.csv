@@ -1,0 +1,2 @@
+tokenId,expectAbstractOwner,mintTo,reason
+80,0xb48b277698e74fe81a540eb1e2e07203b6bc9e73,0xca89ae48a5c61d13e78236daa4ac29ee588ea475,MC-approved: signer 0x730a has 7702 sweeper delegate on Base; hold for holder at 0xCa89
