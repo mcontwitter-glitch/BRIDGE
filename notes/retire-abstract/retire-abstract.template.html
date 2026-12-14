@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>LIL FOOTS: retire Abstract on the twin chains (MetaMask)</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+ body{font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;margin:0;background:#f5f6f8;color:#111}
+ header{background:#111;color:#fff;padding:14px 20px} header h1{margin:0;font-size:18px}
+ main{max-width:980px;margin:0 auto;padding:16px}
+ .card{background:#fff;border:1px solid #ddd;border-radius:8px;padding:14px 16px;margin:12px 0}
+ .row{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid #eee;flex-wrap:wrap}
+ .row:first-of-type{border-top:0}
+ .lbl{flex:1 1 340px} .st{flex:0 0 300px;font-family:ui-monospace,Menlo,monospace;font-size:12px;word-break:break-all}
+ .chain{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:10px;background:#ece4ff;color:#4b2aa8}
+ button{font:inherit;padding:6px 12px;border-radius:6px;border:1px solid #888;background:#fff;cursor:pointer}
+ button.primary{background:#111;color:#fff;border-color:#111} button:disabled{opacity:.4;cursor:not-allowed}
+ .idle{color:#666}.pending{color:#b26b00}.confirmed{color:#0a7a32}.failed{color:#c00}
+ .err{background:#fde2e2;border:1px solid #c00;padding:10px 12px;border-radius:6px;margin:8px 0}
+ .ok{background:#e3f7e9;border:1px solid #0a7a32;padding:10px 12px;border-radius:6px;margin:8px 0}
+ code{font-family:ui-monospace,Menlo,monospace;font-size:12px}
+ #log{font-family:ui-monospace,Menlo,monospace;font-size:12px;max-height:220px;overflow:auto;white-space:pre-wrap;background:#fafafa;border:1px solid #eee;padding:8px}
+</style></head>
+<body><header><h1>LIL FOOTS: clear the Abstract peer on the twin chains · sign with MetaMask</h1></header>
+<main>
+<div id="libErr" class="err" style="display:none">The ethers.js library did not load from jsDelivr or unpkg. Check your internet connection and reload.</div>
+<div class="card">
+  <div class="row"><div class="lbl"><b>Wallet</b><br><span id="acct">not connected</span></div><div class="st">chainId: <span id="chain">–</span></div><button id="connectBtn" class="primary">Connect MetaMask</button></div>
+  <div id="acctWarn" class="err" style="display:none"></div>
+  <div id="noEth" class="err" style="display:none">No MetaMask found. Open this page in the browser where MetaMask is installed.</div>
+  <div>Required signer: <code id="ownerLbl"></code></div>
+</div>
+<div class="card">
+  <b>What this does:</b> on each twin chain it sends <code>setPeer(30324, 0x0)</code> to the LIL FOOTS twin minter, clearing Abstract (eid 30324). After that, any "return to Abstract" reverts in the same transaction: the twin stays in the holder's wallet and nothing is burned or sent toward the dead chain. Base (the new home chain) and Abstract are not touched.
+  <div id="steps"></div>
+  <div class="row"><div class="lbl"></div><button id="allBtn">Run all remaining (one chain at a time)</button></div>
+  <div id="allDone" class="ok" style="display:none"><b>✅ Done: the Abstract peer reads 0 on every chain.</b> Tell your assistant you're done so it can re-check.</div>
+</div>
+<div class="card"><b>Log</b><div id="log"></div></div>
+</main>
+<script>
+const D = /*__DATA__*/null;
+const ZERO32 = '0x' + '0'.repeat(64);
+const LS = 'lilfoots-retire-abstract';
+const $ = (id) => document.getElementById(id);
+let account = null, busy = false, st = (() => { try { return JSON.parse(localStorage.getItem(LS) || '{}'); } catch { return {}; } })(), peerZero = {}, readers = {};
+const save = () => { try { localStorage.setItem(LS, JSON.stringify(st)); } catch {} };
+function log(m) { const l = $('log'); l.textContent += new Date().toLocaleTimeString() + '  ' + m + '\n'; l.scrollTop = l.scrollHeight; }
+const ownerOk = () => account && account.toLowerCase() === D.owner.toLowerCase();
+const link = (c, h) => '<a target="_blank" rel="noopener" href="' + c.explorer + '/tx/' + h + '">' + h.slice(0, 10) + '…' + h.slice(-6) + '</a>';
+const errMsg = (e) => (e && (e.shortMessage || e.reason || e.message) || String(e)).slice(0, 200);
+function setSt(id, cls, html) { const e = $(id); e.className = 'st ' + cls; e.innerHTML = html; }
+function build() {
+  $('ownerLbl').textContent = D.owner;
+  $('steps').innerHTML = D.steps.map((s, i) => '<div class="row"><div class="lbl">' + (i + 1) + '. <span class="chain">' + s.name + ' · ' + s.chainId + '</span> <code>setPeer(30324, 0x0)</code> on minter <code>' + s.minter + '</code></div><div class="st idle" id="st-' + s.key + '">idle</div><button id="btn-' + s.key + '">Send on ' + s.name + '</button></div>').join('');
+  D.steps.forEach(s => $('btn-' + s.key).onclick = () => guard(() => send(s)));
+  $('allBtn').onclick = () => guard(async () => { for (const s of D.steps) { if (peerZero[s.key] === true) continue; if (!(await send(s))) break; } });
+  $('connectBtn').onclick = connect;
+}
+async function guard(fn) { if (busy) return; busy = true; render(); try { await fn(); } catch (e) { log('ERROR: ' + errMsg(e)); } finally { busy = false; await refresh().catch(() => {}); render(); } }
+async function readPeer(s) {
+  const I = new ethers.Interface(['function peers(uint32) view returns (bytes32)']);
+  const r = await readers[s.key].call({ to: s.minter, data: I.encodeFunctionData('peers', [30324]) });
+  return r === ZERO32;
+}
+async function refresh() { await Promise.all(D.steps.map(async s => { try { peerZero[s.key] = await readPeer(s); } catch { peerZero[s.key] = undefined; } })); }
+function render() {
+  const ok = ownerOk() && !busy;
+  for (const s of D.steps) {
+    const x = st[s.key] || {};
+    if (peerZero[s.key] === true) setSt('st-' + s.key, 'confirmed', '✓ peers(30324) is 0 on-chain' + (x.hash ? ' · ' + link(s, x.hash) : ''));
+    else if (x.status === 'pending') setSt('st-' + s.key, 'pending', 'pending ' + link(s, x.hash));
+    else if (x.status === 'failed') setSt('st-' + s.key, 'failed', 'failed' + (x.hash ? ' ' + link(s, x.hash) : '') + (x.err ? ': ' + x.err : ''));
+    else setSt('st-' + s.key, 'idle', peerZero[s.key] === false ? 'idle (Abstract peer still set)' : 'idle (could not read the chain, will retry)');
+    $('btn-' + s.key).disabled = !ok || peerZero[s.key] === true;
+  }
+  const all = D.steps.every(s => peerZero[s.key] === true);
+  $('allBtn').disabled = !ok || all; $('allDone').style.display = all ? 'block' : 'none';
+}
+const eth = () => window.ethereum;
+async function connect() {
+  if (!eth()) { $('noEth').style.display = 'block'; return; }
+  await onAccounts(await eth().request({ method: 'eth_requestAccounts' }));
+  $('chain').textContent = parseInt(await eth().request({ method: 'eth_chainId' }), 16);
+}
+async function onAccounts(a) {
+  account = a && a[0] ? a[0] : null; $('acct').textContent = account || 'not connected';
+  if (account && !ownerOk()) { $('acctWarn').style.display = 'block'; $('acctWarn').innerHTML = '⚠️ The connected account is <code>' + account + '</code>, but these steps must be signed by <code>' + D.owner + '</code>. Switch accounts in MetaMask. All send buttons are off until you do.'; }
+  else $('acctWarn').style.display = 'none';
+  render();
+}
+async function ensureChain(s) {
+  let cur = parseInt(await eth().request({ method: 'eth_chainId' }), 16);
+  if (cur === s.chainId) return;
+  log('Asking MetaMask to switch to ' + s.name + ' (' + s.chainId + ')…');
+  try { await eth().request({ method: 'wallet_switchEthereumChain', params: [{ chainId: s.hex }] }); }
+  catch (e) {
+    const code = e && (e.code ?? (e.data && e.data.originalError && e.data.originalError.code));
+    if (code === 4902 || code === -32603 || /Unrecognized chain|not been added/i.test(e.message || '')) {
+      log(s.name + ' is not in MetaMask yet, adding it…');
+      await eth().request({ method: 'wallet_addEthereumChain', params: [{ chainId: s.hex, chainName: s.name, rpcUrls: [s.rpc], blockExplorerUrls: [s.explorer], nativeCurrency: { name: s.symbol, symbol: s.symbol, decimals: 18 } }] });
+      await eth().request({ method: 'wallet_switchEthereumChain', params: [{ chainId: s.hex }] });
+    } else throw e;
+  }
+  cur = parseInt(await eth().request({ method: 'eth_chainId' }), 16);
+  if (cur !== s.chainId) throw new Error('MetaMask is on chain ' + cur + ', expected ' + s.chainId);
+  $('chain').textContent = cur;
+}
+async function send(s) {
+  if (!ownerOk()) throw new Error('wrong account');
+  try {
+    await ensureChain(s);
+    const provider = new ethers.BrowserProvider(eth(), 'any');
+    const signer = await provider.getSigner();
+    if ((await signer.getAddress()).toLowerCase() !== D.owner.toLowerCase()) throw new Error('MetaMask signer is not ' + D.owner);
+    const req = { to: s.minter, data: s.data, value: 0n };
+    const est = await provider.estimateGas({ ...req, from: D.owner });
+    req.gasLimit = est * 12n / 10n;
+    log(s.name + ': estimated gas ' + est + ', limit ' + req.gasLimit + '. Confirm in MetaMask…');
+    const resp = await signer.sendTransaction(req);
+    st[s.key] = { status: 'pending', hash: resp.hash }; save(); render(); log('Submitted ' + resp.hash);
+    const r = await resp.wait(1);
+    if (!r || r.status !== 1) throw new Error('transaction reverted');
+    st[s.key].status = 'confirmed'; save(); log(s.name + ': confirmed in block ' + r.blockNumber);
+    try { peerZero[s.key] = await readPeer(s); } catch {}
+    return true;
+  } catch (e) { st[s.key] = { ...(st[s.key] || {}), status: 'failed', err: errMsg(e) }; save(); log(s.name + ' failed: ' + errMsg(e)); return false; }
+}
+function loadEthers(cb) {
+  if (window.ethers) return cb();
+  const urls = ['https://cdn.jsdelivr.net/npm/ethers@6.13.4/dist/ethers.umd.min.js', 'https://unpkg.com/ethers@6.13.4/dist/ethers.umd.min.js'];
+  const tryN = (i) => { if (i >= urls.length) { $('libErr').style.display = 'block'; return; } const sc = document.createElement('script'); sc.src = urls[i]; sc.onload = () => window.ethers ? cb() : tryN(i + 1); sc.onerror = () => tryN(i + 1); document.head.appendChild(sc); };
+  tryN(0);
+}
+window.addEventListener('DOMContentLoaded', () => {
+  build(); render();
+  loadEthers(async () => {
+    D.steps.forEach(s => readers[s.key] = new ethers.JsonRpcProvider(s.rpc, s.chainId, { staticNetwork: true }));
+    log('ethers ' + ethers.version + ' loaded. Reading on-chain state…');
+    if (!eth()) $('noEth').style.display = 'block';
+    else {
+      eth().on && eth().on('accountsChanged', onAccounts);
+      eth().on && eth().on('chainChanged', c => $('chain').textContent = parseInt(c, 16));
+      try { const a = await eth().request({ method: 'eth_accounts' }); if (a && a.length) { await onAccounts(a); $('chain').textContent = parseInt(await eth().request({ method: 'eth_chainId' }), 16); } } catch {}
+    }
+    await refresh(); render(); log('On-chain state loaded.'); window.__lfLoaded = true;
+  });
+});
+</script></body></html>

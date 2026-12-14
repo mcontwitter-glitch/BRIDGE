@@ -1,0 +1,79 @@
+Compiling 1 files with Solc 0.8.24
+Solc 0.8.24 finished in 9.48s
+Compiler run successful!
+Ran 1 test for notes/migrate-base/test/OwnerMintSnapshot.fork.t.sol:OwnerMintSnapshotFork
+[PASS] test_upgradeAndMint() (gas: 543521753)
+Logs:
+  fork block 70388174
+  impl runtime size 20610
+  batch 1 120
+    exec gas 11780748 per token 98172
+  batch 2 120
+    exec gas 11826145 per token 98551
+  batch 3 120
+    exec gas 11995191 per token 99959
+  batch 4 120
+    exec gas 11893983 per token 99116
+  batch 5 120
+    exec gas 12036355 per token 100302
+  batch 6 120
+    exec gas 11916485 per token 99304
+  batch 7 120
+    exec gas 12000002 per token 100000
+  batch 8 120
+    exec gas 12075736 per token 100631
+  batch 9 120
+    exec gas 12007322 per token 100061
+  batch 10 120
+    exec gas 12050820 per token 100423
+  batch 11 120
+    exec gas 12131904 per token 101099
+  batch 12 120
+    exec gas 12004337 per token 100036
+  batch 13 120
+    exec gas 12121137 per token 101009
+  batch 14 120
+    exec gas 11886186 per token 99051
+  batch 15 120
+    exec gas 12025122 per token 100209
+  batch 16 120
+    exec gas 12124415 per token 101036
+  batch 17 120
+    exec gas 12097012 per token 100808
+  batch 18 120
+    exec gas 12503928 per token 104199
+  batch 19 120
+    exec gas 12433261 per token 103610
+  batch 20 120
+    exec gas 12434814 per token 103623
+  batch 21 120
+    exec gas 12273788 per token 102281
+  batch 22 120
+    exec gas 12097028 per token 100808
+  batch 23 120
+    exec gas 12354360 per token 102953
+  batch 24 120
+    exec gas 12471018 per token 103925
+  batch 25 120
+    exec gas 12475280 per token 103960
+  batch 26 120
+    exec gas 12468995 per token 103908
+  batch 27 120
+    exec gas 12552224 per token 104601
+  batch 28 120
+    exec gas 12488247 per token 104068
+  batch 29 120
+    exec gas 12488527 per token 104071
+  batch 30 120
+    exec gas 12362836 per token 103023
+  batch 31 120
+    exec gas 12481208 per token 104010
+  batch 32 120
+    exec gas 12560266 per token 104668
+  batch 33 120
+    exec gas 12620517 per token 105170
+  batch 34 120
+    exec gas 12496678 per token 104138
+  tokens 4080 avg exec gas/token 101847
+Suite result: ok. 1 passed; 0 failed; 0 skipped; finished in 992.39s (992.39s CPU time)
+Ran 1 test suite in 992.39s (992.39s CPU time): 1 tests passed, 0 failed, 0 skipped (1 total tests)

@@ -80,6 +80,14 @@ contract NftTwinMinterUpgradeable is Initializable, OAppConfig, UUPSUpgradeable,
     error InsufficientPushFee();
     error NotHolding();
     error RecipientZero();
+    error LengthMismatch();
+    error BadSnapshotId(uint256 id);
+
+    /// @dev Abstract LIL FOOTS (origin collection key in collectionOf). Constant: no storage.
+    address private constant SNAPSHOT_ORIGIN = 0x22Fc5BB9810Ef92db35acCea463693331bcD0A8A;
+    uint256 private constant SNAPSHOT_MAX_ID = 4404;
+    /// @dev Verified on-chain: Abstract and Base twin tokenURI = this prefix + id.
+    string private constant SNAPSHOT_URI_PREFIX = "ipfs://QmeY3guj7YMSDLbByqhU7ESDCXSsXenJtUAaxKKtkerChd/";
 
     /// @custom:oz-upgrades-unsafe-allow constructor
     constructor() Ownable(msg.sender) {
@@ -293,6 +301,21 @@ contract NftTwinMinterUpgradeable is Initializable, OAppConfig, UUPSUpgradeable,
         collectionOf[origin] = address(created);
         emit CollectionPrepared(origin, address(created));
         return ITwinCollection(address(created));
+    }
+
+    /// @notice Owner-only snapshot re-mint of Abstract LIL FOOTS onto this chain's twin (Abstract shutdown).
+    /// @dev Mints through the twin's mintWithURI (this minter holds MINTER_ROLE). An existing id reverts the batch.
+    function ownerMintSnapshot(address[] calldata to, uint256[] calldata ids) external onlyOwner nonReentrant {
+        uint256 n = ids.length;
+        if (n == 0 || n != to.length) revert LengthMismatch();
+        ITwinCollection twin = ITwinCollection(collectionOf[SNAPSHOT_ORIGIN]);
+        if (address(twin) == address(0)) revert CollectionUnset(SNAPSHOT_ORIGIN);
+        for (uint256 i; i < n; ++i) {
+            uint256 id = ids[i];
+            if (id == 0 || id > SNAPSHOT_MAX_ID) revert BadSnapshotId(id);
+            if (to[i] == address(0)) revert RecipientZero();
+            twin.mintWithURI(to[i], id, string.concat(SNAPSHOT_URI_PREFIX, Strings.toString(id)));
+        }
     }
 
     function _authorizeUpgrade(address) internal override onlyOwner {}

@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>LIL FOOTS: Abstract → Base migration (MetaMask signing)</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+ body{font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;margin:0;background:#f5f6f8;color:#111}
+ header{background:#111;color:#fff;padding:14px 20px}
+ header h1{margin:0;font-size:18px}
+ main{max-width:980px;margin:0 auto;padding:16px}
+ .card{background:#fff;border:1px solid #ddd;border-radius:8px;padding:14px 16px;margin:12px 0}
+ .phase h2{margin:0 0 4px;font-size:16px}
+ .chain{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:10px;margin-left:6px}
+ .abs{background:#d9f7e4;color:#0a6b32}.eth{background:#ece4ff;color:#4b2aa8}.base{background:#dbe7ff;color:#0b3fa8}
+ .row{display:flex;align-items:center;gap:10px;padding:6px 0;border-top:1px solid #eee;flex-wrap:wrap}
+ .row:first-of-type{border-top:0}
+ .lbl{flex:1 1 300px}
+ .st{flex:0 0 280px;font-family:ui-monospace,Menlo,monospace;font-size:12px;word-break:break-all}
+ button{font:inherit;padding:6px 12px;border-radius:6px;border:1px solid #888;background:#fff;cursor:pointer}
+ button.primary{background:#111;color:#fff;border-color:#111}
+ button:disabled{opacity:.4;cursor:not-allowed}
+ .idle{color:#666}.pending{color:#b26b00}.confirmed{color:#0a7a32}.failed{color:#c00}
+ .warn{background:#fff3cd;border:1px solid #e0b100;padding:10px 12px;border-radius:6px;margin:8px 0}
+ .err{background:#fde2e2;border:1px solid #c00;padding:10px 12px;border-radius:6px;margin:8px 0}
+ .ok{background:#e3f7e9;border:1px solid #0a7a32;padding:10px 12px;border-radius:6px;margin:8px 0}
+ .locked{position:relative;opacity:.55}
+ .lockbanner{background:#222;color:#fff;padding:8px 12px;border-radius:6px;margin:8px 0;font-weight:600}
+ .big{font-size:15px;font-weight:600}
+ code{font-family:ui-monospace,Menlo,monospace;font-size:12px}
+ #log{font-family:ui-monospace,Menlo,monospace;font-size:12px;max-height:220px;overflow:auto;white-space:pre-wrap;background:#fafafa;border:1px solid #eee;padding:8px}
+ .batches{max-height:520px;overflow:auto}
+</style>
+</head>
+<body>
+<header><h1>LIL FOOTS: Abstract → Base migration · sign with MetaMask</h1></header>
+<main>
+<div id="libErr" class="err" style="display:none">The ethers.js library did not load from jsDelivr or unpkg. Check your internet connection and reload.</div>
+
+<div class="card">
+  <div class="row"><div class="lbl"><b>Wallet</b><br><span id="acct">not connected</span></div>
+  <div class="st">chainId: <span id="chain">–</span></div>
+  <button id="connectBtn" class="primary">Connect MetaMask</button></div>
+  <div id="acctWarn" class="err" style="display:none"></div>
+  <div id="noEth" class="err" style="display:none">No MetaMask found. If you opened this as a <code>file://</code> page, either turn on "Allow access to file URLs" for MetaMask (chrome://extensions → MetaMask → Details), or serve this folder: <code>python3 -m http.server 8000</code> and open http://localhost:8000/sign-migration.html</div>
+  <div class="small">Required signer: <code id="ownerLbl"></code>. Snapshot block of the embedded batch data: <b id="snapLbl"></b>.</div>
+</div>
+
+<div class="card phase" id="p1">
+  <h2>Phase 1: stop new locks <span class="chain abs">Abstract · 2741</span></h2>
+  <div>This sends 6 × <code>setPeer(eid, 0x0)</code> to the vault <code id="vaultLbl"></code>. Once a peer is cleared, a lock to that chain reverts.</div>
+  <div id="p1rows"></div>
+  <div class="row"><div class="lbl"></div><button id="p1all">Run all Phase 1 (sequential)</button></div>
+  <div id="p1done" class="ok big" style="display:none">✅ Phase 1 is done: all peers are cleared on-chain.<br>Tell your assistant you've paused. A fresh re-snapshot is required before minting.</div>
+</div>
+
+<div class="card phase" id="p2">
+  <h2>Phase 2: upgrade the minter <span class="chain base">Base · 8453</span></h2>
+  <div id="p2lock" class="lockbanner">🔒 Locked until re-snapshot. Your assistant unlocks Phases 2 and 3 after re-snapshotting following the pause.</div>
+  <div id="p2rows">
+    <div class="row"><div class="lbl">2a. Deploy the new <code>NftTwinMinterUpgradeable</code> implementation (contract creation, <span id="bcLen"></span> bytes)</div><div class="st idle" id="st-deploy">idle</div><button id="btn-deploy">Deploy impl</button></div>
+    <div class="row"><div class="lbl">2b. <code>upgradeToAndCall(newImpl, 0x)</code> on proxy <code id="proxyLbl"></code><br><span class="small">newImpl: <code id="implLbl">(set after 2a)</code></span></div><div class="st idle" id="st-upgrade">idle</div><button id="btn-upgrade">Upgrade proxy</button></div>
+  </div>
+</div>
+
+<div class="card phase" id="pe">
+  <h2>Required before minting: block Ethereum delivery <span class="chain eth">Ethereum · 1</span></h2>
+  <div id="pelock" class="lockbanner">🔒 Locked until re-snapshot.</div>
+  <div class="warn"><b>Sign this before Phase 3.</b> 20 tokens (1521, 1522, 1601–1618) were locked to Ethereum before the pause and never delivered. They are minted on Base to 0x116c… in this run. This tx clears the Abstract peer on the Ethereum minter, so those Ethereum deliveries can never complete and the tokens can't end up on two chains. Phase 3 stays disabled until <code>peers(30324)</code> reads 0 on Ethereum.</div>
+  <div class="row"><div class="lbl">E1. <code>setPeer(30324, 0x0)</code> on the Ethereum minter <code id="ethMinterLbl"></code></div><div class="st idle" id="st-eth">idle</div><button id="btn-eth">Send on Ethereum</button></div>
+  <div id="pedone" class="ok big" style="display:none">✅ Ethereum peer for Abstract is 0 on-chain. The Ethereum gate is satisfied.</div>
+</div>
+
+<div class="card phase" id="p3">
+  <h2>Phase 3: batch mints <span class="chain base">Base · 8453</span></h2>
+  <div id="p3lock" class="lockbanner">🔒 Locked until re-snapshot (see Phase 2).</div>
+  <div class="small">Needs both: the Phase 2 upgrade confirmed on Base, <b>and</b> the Ethereum step above confirmed.</div>
+  <div class="big">Minted: <span id="mintedCount">0</span> / <span id="totalTokens"></span> tokens · <span id="batchDone">0</span> / <span id="batchTotal"></span> batches</div>
+  <div class="row"><div class="lbl">Each batch is checked first: skipped if already on-chain, dry-run as an <code>eth_call</code> from your wallet, and gas capped at 16M. "Run all remaining" waits for each receipt before sending the next.</div>
+  <button id="p3all" class="primary">Run all remaining</button><button id="p3stop">Stop after current</button></div>
+  <div class="batches" id="p3rows"></div>
+</div>
+
+<div class="card"><b>When everything is confirmed:</b> tell your assistant you're done, and it will run <code>verify-base.mjs</code> to check that all tokens went to the right owners with the right metadata.</div>
+<div class="card"><b>Log</b><div id="log"></div></div>
+</main>
+
+<script>
+const D = /*__MIGRATION_DATA__*/null;
+// To unlock Phases 2-3: regenerate with  python3 make-signing-page.py --unlock  (after re-snapshot + make-batches.py).
+const PHASE23_UNLOCKED = !!(D && D.phase23Unlocked);
+const CHAINS = {
+  abstract: { chainId: 2741, hex: '0xab5', chainName: 'Abstract', rpcUrls: ['https://api.mainnet.abs.xyz'], blockExplorerUrls: ['https://abscan.org'], nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 } },
+  ethereum: { chainId: 1, hex: '0x1', chainName: 'Ethereum', rpcUrls: ['https://ethereum-rpc.publicnode.com'], blockExplorerUrls: ['https://etherscan.io'], nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 } },
+  base: { chainId: 8453, hex: '0x2105', chainName: 'Base', rpcUrls: ['https://mainnet.base.org'], blockExplorerUrls: ['https://basescan.org'], nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 } },
+};
+const IMPL_SLOT = '0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc';
+const ZERO32 = '0x' + '0'.repeat(64);
+const MAX_GAS = 16000000n;
+const LSE = 'lilfoots-mig-eth';
+const LS1 = 'lilfoots-mig-p1', LS2 = 'lilfoots-mig-p2', LS3 = 'lilfoots-mig-p3-' + (D ? D.snapshotBlock : 'x');
+const $ = (id) => document.getElementById(id);
+const lsGet = (k) => { try { return JSON.parse(localStorage.getItem(k) || '{}'); } catch { return {}; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+let account = null, chainId = null, busy = false, stopReq = false;
+let st1 = lsGet(LS1), st2 = lsGet(LS2), st3 = lsGet(LS3);
+let p1Chain = {}, implOnChain = null, mintedOnChain = {}, ethPeerZero = undefined, stE = lsGet(LSE);
+function log(m) { const l = $('log'); l.textContent += new Date().toLocaleTimeString() + '  ' + m + '\n'; l.scrollTop = l.scrollHeight; }
+function link(chain, hash) { return '<a target="_blank" rel="noopener" href="' + CHAINS[chain].blockExplorerUrls[0] + '/tx/' + hash + '">' + hash.slice(0, 10) + '…' + hash.slice(-6) + '</a>'; }
+function setSt(id, cls, html) { const e = $(id); if (!e) return; e.className = 'st ' + cls; e.innerHTML = html; }
+function ownerOk() { return account && D && account.toLowerCase() === D.owner.toLowerCase(); }
+
+let absRead, baseRead, ethRead;
+function initReaders() {
+  absRead = new ethers.JsonRpcProvider(CHAINS.abstract.rpcUrls[0], 2741, { staticNetwork: true });
+  baseRead = new ethers.JsonRpcProvider(CHAINS.base.rpcUrls[0], 8453, { staticNetwork: true });
+  ethRead = new ethers.JsonRpcProvider(CHAINS.ethereum.rpcUrls[0], 1, { staticNetwork: true });
+}
+const iface = () => new ethers.Interface(['function peers(uint32) view returns (bytes32)', 'function ownerOf(uint256) view returns (address)']);
+
+// ---------- build UI ----------
+function build() {
+  $('ownerLbl').textContent = D.owner; $('snapLbl').textContent = D.snapshotBlock + (PHASE23_UNLOCKED ? ' (unlocked)' : ' (Phases 2–3 locked)');
+  $('vaultLbl').textContent = D.vault; $('ethMinterLbl').textContent = D.ethGate.minter; $('proxyLbl').textContent = D.proxy;
+  $('bcLen').textContent = ((D.implBytecode.length - 2) / 2).toLocaleString();
+  $('totalTokens').textContent = D.totalTokens.toLocaleString(); $('batchTotal').textContent = D.batches.length;
+  const names = { 30184: 'Base', 30101: 'Ethereum', 30102: 'BNB', 30110: 'Arbitrum', 30312: 'ApeChain', 30416: 'Robinhood' };
+  $('p1rows').innerHTML = D.phase1.map((p, i) => '<div class="row"><div class="lbl">1.' + (i + 1) + ' setPeer(' + p.eid + ' ' + (names[p.eid] || '') + ', 0x0)</div><div class="st idle" id="st-p1-' + p.eid + '">idle</div><button id="btn-p1-' + p.eid + '" data-eid="' + p.eid + '">Send</button></div>').join('');
+  $('p3rows').innerHTML = D.batches.map(b => '<div class="row"><div class="lbl">Batch ' + b.n + ': ' + b.count + ' tokens, ids ' + b.firstId + '–' + b.lastId + '</div><div class="st idle" id="st-b-' + b.n + '">idle</div><button id="btn-b-' + b.n + '" data-n="' + b.n + '">Send</button></div>').join('');
+  D.phase1.forEach(p => $('btn-p1-' + p.eid).onclick = () => guard(() => sendP1(p)));
+  D.batches.forEach(b => $('btn-b-' + b.n).onclick = () => guard(() => sendBatch(b)));
+  $('p1all').onclick = () => guard(async () => { for (const p of D.phase1) { if (p1Chain[p.eid] === true) continue; if (!(await sendP1(p))) break; } });
+  $('btn-deploy').onclick = () => guard(deployImpl);
+  $('btn-eth').onclick = () => guard(sendEthGate);
+  $('btn-upgrade').onclick = () => guard(upgradeProxy);
+  $('p3all').onclick = () => guard(runAll);
+  $('p3stop').onclick = () => { stopReq = true; log('Stop requested: stopping after the current batch.'); };
+  $('connectBtn').onclick = connect;
+  if (!PHASE23_UNLOCKED) { $('p2').classList.add('locked'); $('pe').classList.add('locked'); $('p3').classList.add('locked'); } else { $('p2lock').style.display = 'none'; $('pelock').style.display = 'none'; $('p3lock').style.display = 'none'; }
+}
+
+async function guard(fn) { if (busy) return; busy = true; render(); try { await fn(); } catch (e) { log('ERROR: ' + (e.shortMessage || e.message || e)); } finally { busy = false; await refreshChain().catch(() => {}); render(); } }
+
+// ---------- state from chain ----------
+async function refreshChain() {
+  const I = iface();
+  await Promise.all(D.phase1.map(async p => {
+    try { const r = await absRead.call({ to: D.vault, data: I.encodeFunctionData('peers', [p.eid]) }); p1Chain[p.eid] = (r === ZERO32); } catch { p1Chain[p.eid] = undefined; }
+  }));
+  try { implOnChain = ethers.getAddress('0x' + (await baseRead.getStorage(D.proxy, IMPL_SLOT)).slice(-40)); } catch { implOnChain = null; }
+  try { const r = await ethRead.call({ to: D.ethGate.minter, data: I.encodeFunctionData('peers', [D.ethGate.eid]) }); ethPeerZero = (r === ZERO32); } catch { ethPeerZero = undefined; }
+  if (PHASE23_UNLOCKED || Object.keys(st3).length) {
+    for (const b of D.batches) {
+      if (mintedOnChain[b.n]) continue;
+      try { await baseRead.call({ to: D.twin, data: I.encodeFunctionData('ownerOf', [b.lastId]) }); mintedOnChain[b.n] = true; } catch { mintedOnChain[b.n] = false; }
+    }
+  }
+}
+const p1AllDone = () => D.phase1.every(p => p1Chain[p.eid] === true);
+const newImpl = () => st2.impl || null;
+const p2Done = () => !!(implOnChain && newImpl() && implOnChain.toLowerCase() === newImpl().toLowerCase()) || !!(implOnChain && implOnChain.toLowerCase() !== D.oldImpl.toLowerCase() && st2.upgradeStatus === 'confirmed');
+const batchDone = (b) => mintedOnChain[b.n] === true || (st3[b.n] && st3[b.n].status === 'confirmed');
+
+function render() {
+  const ok = ownerOk() && !busy;
+  // Phase 1
+  for (const p of D.phase1) {
+    const s = st1[p.eid] || {};
+    if (p1Chain[p.eid] === true) setSt('st-p1-' + p.eid, 'confirmed', '✓ peer is 0 on-chain' + (s.hash ? ' · ' + link('abstract', s.hash) : ''));
+    else if (s.status === 'pending') setSt('st-p1-' + p.eid, 'pending', 'pending ' + link('abstract', s.hash));
+    else if (s.status === 'failed') setSt('st-p1-' + p.eid, 'failed', 'failed' + (s.hash ? ' ' + link('abstract', s.hash) : '') + (s.err ? ': ' + s.err : ''));
+    else setSt('st-p1-' + p.eid, 'idle', p1Chain[p.eid] === false ? 'idle (peer still set)' : 'idle');
+    $('btn-p1-' + p.eid).disabled = !ok || p1Chain[p.eid] === true;
+  }
+  $('p1all').disabled = !ok || p1AllDone();
+  $('p1done').style.display = p1AllDone() ? 'block' : 'none';
+  // Phase 2
+  $('implLbl').textContent = newImpl() || '(set after 2a)';
+  const deployDone = !!newImpl();
+  if (deployDone) setSt('st-deploy', 'confirmed', '✓ ' + newImpl().slice(0, 10) + '…' + (st2.deployHash ? ' · ' + link('base', st2.deployHash) : ''));
+  else if (st2.deployStatus === 'pending') setSt('st-deploy', 'pending', 'pending ' + link('base', st2.deployHash));
+  else if (st2.deployStatus === 'failed') setSt('st-deploy', 'failed', 'failed' + (st2.deployErr ? ': ' + st2.deployErr : ''));
+  else setSt('st-deploy', 'idle', 'idle');
+  if (p2Done()) setSt('st-upgrade', 'confirmed', '✓ proxy impl = new impl' + (st2.upgradeHash ? ' · ' + link('base', st2.upgradeHash) : ''));
+  else if (st2.upgradeStatus === 'pending') setSt('st-upgrade', 'pending', 'pending ' + link('base', st2.upgradeHash));
+  else if (st2.upgradeStatus === 'failed') setSt('st-upgrade', 'failed', 'failed' + (st2.upgradeErr ? ': ' + st2.upgradeErr : ''));
+  else setSt('st-upgrade', 'idle', 'idle' + (implOnChain ? ' (current impl ' + implOnChain.slice(0, 10) + '…)' : ''));
+  const p2open = ok && PHASE23_UNLOCKED && p1AllDone();
+  $('btn-deploy').disabled = !p2open || deployDone;
+  $('btn-upgrade').disabled = !p2open || !deployDone || p2Done();
+  // Phase 3
+  // Ethereum gate
+  if (ethPeerZero === true) setSt('st-eth', 'confirmed', '✓ peers(30324) is 0 on Ethereum' + (stE.hash ? ' · ' + link('ethereum', stE.hash) : ''));
+  else if (stE.status === 'pending') setSt('st-eth', 'pending', 'pending ' + link('ethereum', stE.hash));
+  else if (stE.status === 'failed') setSt('st-eth', 'failed', 'failed' + (stE.hash ? ' ' + link('ethereum', stE.hash) : '') + (stE.err ? ': ' + stE.err : ''));
+  else setSt('st-eth', 'idle', ethPeerZero === false ? 'idle (Abstract peer still set on Ethereum)' : 'idle (could not read Ethereum, will retry)');
+  $('btn-eth').disabled = !(ok && PHASE23_UNLOCKED && p1AllDone()) || ethPeerZero === true;
+  $('pedone').style.display = ethPeerZero === true ? 'block' : 'none';
+  const p3open = ok && PHASE23_UNLOCKED && p1AllDone() && p2Done() && ethPeerZero === true;
+  let minted = 0, nb = 0;
+  for (const b of D.batches) {
+    const s = st3[b.n] || {};
+    if (batchDone(b)) { minted += b.count; nb++; setSt('st-b-' + b.n, 'confirmed', '✓ minted' + (s.hash ? ' · ' + link('base', s.hash) : ' (found on-chain)')); }
+    else if (s.status === 'pending') setSt('st-b-' + b.n, 'pending', 'pending ' + link('base', s.hash));
+    else if (s.status === 'failed') setSt('st-b-' + b.n, 'failed', 'failed' + (s.hash ? ' ' + link('base', s.hash) : '') + (s.err ? ': ' + s.err : ''));
+    else setSt('st-b-' + b.n, 'idle', 'idle');
+    $('btn-b-' + b.n).disabled = !p3open || batchDone(b);
+  }
+  $('mintedCount').textContent = minted.toLocaleString(); $('batchDone').textContent = nb;
+  $('p3all').disabled = !p3open || nb === D.batches.length; $('p3stop').disabled = !busy;
+}
+
+// ---------- wallet ----------
+function eth() { return window.ethereum; }
+async function connect() {
+  if (!eth()) { $('noEth').style.display = 'block'; return; }
+  const accs = await eth().request({ method: 'eth_requestAccounts' });
+  await onAccounts(accs);
+  chainId = parseInt(await eth().request({ method: 'eth_chainId' }), 16); $('chain').textContent = chainId;
+}
+async function onAccounts(accs) {
+  account = accs && accs[0] ? accs[0] : null;
+  $('acct').textContent = account || 'not connected';
+  if (account && !ownerOk()) { $('acctWarn').style.display = 'block'; $('acctWarn').innerHTML = '⚠️ The connected account is <code>' + account + '</code>, but every step must be signed by <code>' + D.owner + '</code>. Switch accounts in MetaMask. All send buttons are off until you do.'; }
+  else $('acctWarn').style.display = 'none';
+  render();
+}
+async function ensureChain(key) {
+  const c = CHAINS[key];
+  let cur = parseInt(await eth().request({ method: 'eth_chainId' }), 16);
+  if (cur === c.chainId) return;
+  log('Asking MetaMask to switch to ' + c.chainName + ' (' + c.chainId + ')…');
+  try { await eth().request({ method: 'wallet_switchEthereumChain', params: [{ chainId: c.hex }] }); }
+  catch (e) {
+    const code = e && (e.code ?? (e.data && e.data.originalError && e.data.originalError.code));
+    if (code === 4902 || code === -32603 || /Unrecognized chain|not been added/i.test(e.message || '')) {
+      log(c.chainName + ' is not in MetaMask yet, adding it…');
+      await eth().request({ method: 'wallet_addEthereumChain', params: [{ chainId: c.hex, chainName: c.chainName, rpcUrls: c.rpcUrls, blockExplorerUrls: c.blockExplorerUrls, nativeCurrency: c.nativeCurrency }] });
+      await eth().request({ method: 'wallet_switchEthereumChain', params: [{ chainId: c.hex }] });
+    } else throw e;
+  }
+  cur = parseInt(await eth().request({ method: 'eth_chainId' }), 16);
+  if (cur !== c.chainId) throw new Error('MetaMask is on chain ' + cur + ', expected ' + c.chainId);
+  chainId = cur; $('chain').textContent = cur;
+}
+// Sends {to?, data, value 0}. Estimates gas (+20%). onHash(hash) then returns the receipt.
+async function sendTx(key, tx, onHash) {
+  if (!ownerOk()) throw new Error('wrong account');
+  await ensureChain(key);
+  const provider = new ethers.BrowserProvider(eth(), 'any');
+  const signer = await provider.getSigner();
+  if ((await signer.getAddress()).toLowerCase() !== D.owner.toLowerCase()) throw new Error('MetaMask signer is not ' + D.owner);
+  const req = { data: tx.data, value: 0n };
+  if (tx.to) req.to = tx.to;
+  const est = await provider.estimateGas({ ...req, from: D.owner });
+  req.gasLimit = est * 12n / 10n;
+  if (tx.maxGas && req.gasLimit > tx.maxGas) { if (est > tx.maxGas) throw new Error('gas estimate ' + est + ' exceeds cap ' + tx.maxGas); req.gasLimit = tx.maxGas; }
+  log('Estimated gas ' + est + ', limit ' + req.gasLimit + '. Confirm in MetaMask…');
+  const resp = await signer.sendTransaction(req);
+  onHash(resp.hash); log('Submitted ' + resp.hash);
+  const rcpt = await resp.wait(1);
+  if (!rcpt || rcpt.status !== 1) throw Object.assign(new Error('transaction reverted'), { hash: resp.hash });
+  log('Confirmed in block ' + rcpt.blockNumber);
+  return rcpt;
+}
+const errMsg = (e) => (e && (e.shortMessage || e.reason || e.message) || String(e)).slice(0, 200);
+
+// ---------- steps ----------
+async function sendP1(p) {
+  st1[p.eid] = { status: 'pending' };
+  try {
+    await sendTx('abstract', { to: D.vault, data: p.data }, h => { st1[p.eid] = { status: 'pending', hash: h }; lsSet(LS1, st1); render(); });
+    st1[p.eid].status = 'confirmed'; lsSet(LS1, st1); p1Chain[p.eid] = true; render(); return true;
+  } catch (e) { st1[p.eid] = { ...(st1[p.eid] || {}), status: 'failed', err: errMsg(e) }; lsSet(LS1, st1); log('Phase 1 eid ' + p.eid + ' failed: ' + errMsg(e)); return false; }
+}
+async function sendEthGate() {
+  if (!PHASE23_UNLOCKED || !p1AllDone()) throw new Error('Ethereum step is locked');
+  try {
+    await sendTx('ethereum', { to: D.ethGate.minter, data: D.ethGate.data }, h => { stE = { status: 'pending', hash: h }; lsSet(LSE, stE); render(); });
+    const r = await ethRead.call({ to: D.ethGate.minter, data: iface().encodeFunctionData('peers', [D.ethGate.eid]) });
+    ethPeerZero = (r === ZERO32);
+    stE.status = ethPeerZero ? 'confirmed' : 'failed'; if (!ethPeerZero) stE.err = 'receipt ok but peers(30324) still not 0 (RPC lag? reload)';
+    lsSet(LSE, stE);
+  } catch (e) { stE = { ...(stE || {}), status: 'failed', err: errMsg(e) }; lsSet(LSE, stE); throw e; }
+}
+async function deployImpl() {
+  if (!PHASE23_UNLOCKED || !p1AllDone()) throw new Error('Phase 2 is locked');
+  try {
+    const r = await sendTx('base', { data: D.implBytecode }, h => { st2.deployStatus = 'pending'; st2.deployHash = h; lsSet(LS2, st2); render(); });
+    if (!r.contractAddress) throw new Error('no contractAddress in receipt');
+    const code = await baseRead.getCode(r.contractAddress);
+    if (!code || code === '0x') throw new Error('no code at ' + r.contractAddress);
+    st2.impl = ethers.getAddress(r.contractAddress); st2.deployStatus = 'confirmed'; lsSet(LS2, st2); log('New impl ' + st2.impl);
+  } catch (e) { st2.deployStatus = 'failed'; st2.deployErr = errMsg(e); lsSet(LS2, st2); throw e; }
+}
+async function upgradeProxy() {
+  if (!PHASE23_UNLOCKED || !p1AllDone() || !newImpl()) throw new Error('Phase 2b is locked');
+  const data = new ethers.Interface(['function upgradeToAndCall(address,bytes)']).encodeFunctionData('upgradeToAndCall', [newImpl(), '0x']);
+  if (!data.startsWith(D.upgradeSelector)) throw new Error('selector mismatch');
+  try {
+    await sendTx('base', { to: D.proxy, data }, h => { st2.upgradeStatus = 'pending'; st2.upgradeHash = h; lsSet(LS2, st2); render(); });
+    const slot = ethers.getAddress('0x' + (await baseRead.getStorage(D.proxy, IMPL_SLOT)).slice(-40));
+    if (slot.toLowerCase() !== newImpl().toLowerCase()) throw new Error('impl slot is ' + slot + ', expected ' + newImpl());
+    st2.upgradeStatus = 'confirmed'; lsSet(LS2, st2); implOnChain = slot;
+  } catch (e) { st2.upgradeStatus = 'failed'; st2.upgradeErr = errMsg(e); lsSet(LS2, st2); throw e; }
+}
+async function sendBatch(b) {
+  if (!PHASE23_UNLOCKED || !p1AllDone() || !p2Done() || ethPeerZero !== true) throw new Error('Phase 3 is locked (needs the Base upgrade and the Ethereum peer = 0)');
+  const I = iface();
+  const exists = async (id) => { try { await baseRead.call({ to: D.twin, data: I.encodeFunctionData('ownerOf', [id]) }); return true; } catch { return false; } };
+  if (await exists(b.lastId)) { mintedOnChain[b.n] = true; log('Batch ' + b.n + ' is already minted on-chain, skipping.'); render(); return true; }
+  if (await exists(b.firstId)) { st3[b.n] = { status: 'failed', err: 'id ' + b.firstId + ' exists but ' + b.lastId + ' does not: partial state, ask your assistant' }; lsSet(LS3, st3); return false; }
+  try { await baseRead.call({ from: D.owner, to: D.proxy, data: b.data }); }
+  catch (e) { st3[b.n] = { status: 'failed', err: 'dry-run reverted: ' + errMsg(e) }; lsSet(LS3, st3); log('Batch ' + b.n + ' dry-run reverted: ' + errMsg(e)); return false; }
+  try {
+    await sendTx('base', { to: D.proxy, data: b.data, maxGas: MAX_GAS }, h => { st3[b.n] = { status: 'pending', hash: h }; lsSet(LS3, st3); render(); });
+    st3[b.n].status = 'confirmed'; lsSet(LS3, st3); mintedOnChain[b.n] = true; render(); return true;
+  } catch (e) { st3[b.n] = { ...(st3[b.n] || {}), status: 'failed', err: errMsg(e) }; lsSet(LS3, st3); log('Batch ' + b.n + ' failed: ' + errMsg(e)); return false; }
+}
+async function runAll() {
+  stopReq = false;
+  for (const b of D.batches) {
+    if (batchDone(b)) continue;
+    if (stopReq) { log('Stopped.'); break; }
+    if (!(await sendBatch(b))) { log('Run-all stopped at batch ' + b.n + '.'); break; }
+  }
+  if (D.batches.every(batchDone)) log('All batches minted. Tell your assistant so it can run verify-base.mjs.');
+}
+
+// ---------- boot ----------
+function loadEthers(cb) {
+  if (window.ethers) return cb();
+  const urls = ['https://cdn.jsdelivr.net/npm/ethers@6.13.4/dist/ethers.umd.min.js', 'https://unpkg.com/ethers@6.13.4/dist/ethers.umd.min.js'];
+  const tryN = (i) => { if (i >= urls.length) { $('libErr').style.display = 'block'; return; } const s = document.createElement('script'); s.src = urls[i]; s.onload = () => window.ethers ? cb() : tryN(i + 1); s.onerror = () => tryN(i + 1); document.head.appendChild(s); };
+  tryN(0);
+}
+window.addEventListener('DOMContentLoaded', () => {
+  if (!D) { document.body.innerHTML = '<p>Migration data missing.</p>'; return; }
+  build(); render();
+  loadEthers(async () => {
+    initReaders(); log('ethers ' + ethers.version + ' loaded. Reading on-chain state…');
+    window.__lfReady = true;
+    if (!eth()) $('noEth').style.display = 'block';
+    else {
+      eth().on && eth().on('accountsChanged', onAccounts);
+      eth().on && eth().on('chainChanged', (c) => { chainId = parseInt(c, 16); $('chain').textContent = chainId; });
+      try { const accs = await eth().request({ method: 'eth_accounts' }); if (accs && accs.length) { await onAccounts(accs); chainId = parseInt(await eth().request({ method: 'eth_chainId' }), 16); $('chain').textContent = chainId; } } catch {}
+    }
+    await refreshChain().catch(e => log('read error: ' + e.message)); render();
+    log('On-chain state loaded.'); window.__lfLoaded = true;
+  });
+});
+</script>
+</body>
+</html>

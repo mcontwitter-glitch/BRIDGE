@@ -1,0 +1,72 @@
+{
+ "chain": "Abstract (2741)",
+ "contract": "0x22Fc5BB9810Ef92db35acCea463693331bcD0A8A",
+ "block": 90304183,
+ "blockTimestampUnix": 1797265301,
+ "latestBlockAtRun": 90305862,
+ "totalSupply": 4404,
+ "ownerOfFailures": [],
+ "vaultAddress": "0xe81ddab112137112b8feeb853e22bc4c38f999e5",
+ "vaultCount": 324,
+ "vaultCountOct8": 200,
+ "vaultIdsAddedSinceOct8": 124,
+ "vaultIdsLeftSinceOct8": [],
+ "tokensToMint": 4080,
+ "holdersExVault": 471,
+ "holderTypes": {
+  "AGW": 268,
+  "EOA": 203
+ },
+ "tokensByHolderType": {
+  "AGW": 2929,
+  "EOA": 1151
+ },
+ "deployer8Group": {
+  "mintTo": "0xCa89AE48a5C61D13E78236DAA4Ac29EE588ea475",
+  "tokens": 969,
+  "perWallet": {
+   "0xa9488c2107ddaeaaca777f49e5f42b64b8d2d95c": 96,
+   "0x39cd8518433db43fb905395a86cf8a3eb3e26aa0": 143,
+   "0x9cb1bb4975b1235d17994cade56cfeae2b770b02": 120,
+   "0xa7163c783ecd38e1af5be6cd189321f9e1582703": 90,
+   "0xb55f74b75c7279a0ad017f6a4d373b1c792af589": 131,
+   "0xdf026127e29684580ef2f28bd61b6dc2fee075f9": 136,
+   "0x4dc48067ed183701c4e20d52e2fe7dbcef526c8c": 121,
+   "0x36a11bf84c52f61900ca06d66d9629343baf1ed2": 132
+  },
+  "note": "Per MC Dec 14: consolidated, no k1 remap"
+ },
+ "consolidationAddressOwnHoldings": 35,
+ "tokensToConsolidationAddressTotal": 1004,
+ "otherHolders": {
+  "tokens": 3111,
+  "holders": {
+   "AGW": 260,
+   "EOA": 203
+  },
+  "tokensByType": {
+   "EOA": 1151,
+   "AGW": 1960
+  }
+ },
+ "agwSignersSharedByMultipleAGWs": {},
+ "uniqueMintRecipients": 463,
+ "tokensChangedOwnerSinceOct8": {
+  "same": 3769,
+  "new_owner": 311
+ },
+ "anomalies": [],
+ "method": "Multicall3 aggregate3 ownerOf(0..4600) at pinned block, 250/batch, api.mainnet.abs.xyz + abstract.drpc.org; eth_getCode, EIP-1967 slot, k1ListOwners() at same block (snapshot.mjs)",
+ "blockTag": "safe (committed to L1); finalized tag was ~25.5h behind (block 90281005)",
+ "blockTimestampNY": "2026-12-14 11:21:41 EST",
+ "vaultLocksByDestEid": {
+  "30416": 254,
+  "30312": 11,
+  "30110": 5,
+  "30101": 38,
+  "30184": 12,
+  "30102": 4
+ },
+ "idsToMintAlreadyOnBaseTwin": 0,
+ "vaultIdsWithoutActiveLock": 0
+}

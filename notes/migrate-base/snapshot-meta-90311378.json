@@ -1,0 +1,182 @@
+{
+ "chain": "Abstract (2741)",
+ "contract": "0x22Fc5BB9810Ef92db35acCea463693331bcD0A8A",
+ "block": 90311378,
+ "blockTimestampUnix": 1797276369,
+ "latestBlockAtRun": 90311439,
+ "totalSupply": 4404,
+ "ownerOfFailures": [],
+ "vaultAddress": "0xe81ddab112137112b8feeb853e22bc4c38f999e5",
+ "vaultCount": 344,
+ "vaultCountOct8": 200,
+ "vaultIdsAddedSinceOct8": 144,
+ "vaultIdsLeftSinceOct8": [],
+ "tokensToMint": 4080,
+ "holdersExVault": 471,
+ "holderTypes": {
+  "AGW": 268,
+  "EOA": 202,
+  "VAULT_LOCKED": 1
+ },
+ "tokensByHolderType": {
+  "AGW": 2929,
+  "EOA": 1131,
+  "VAULT_LOCKED": 20
+ },
+ "deployer8Group": {
+  "mintTo": "0xCa89AE48a5C61D13E78236DAA4Ac29EE588ea475",
+  "tokens": 969,
+  "perWallet": {
+   "0xa9488c2107ddaeaaca777f49e5f42b64b8d2d95c": 96,
+   "0x39cd8518433db43fb905395a86cf8a3eb3e26aa0": 143,
+   "0x9cb1bb4975b1235d17994cade56cfeae2b770b02": 120,
+   "0xa7163c783ecd38e1af5be6cd189321f9e1582703": 90,
+   "0xb55f74b75c7279a0ad017f6a4d373b1c792af589": 131,
+   "0xdf026127e29684580ef2f28bd61b6dc2fee075f9": 136,
+   "0x4dc48067ed183701c4e20d52e2fe7dbcef526c8c": 121,
+   "0x36a11bf84c52f61900ca06d66d9629343baf1ed2": 132
+  },
+  "note": "Per MC Dec 14: consolidated, no k1 remap"
+ },
+ "consolidationAddressOwnHoldings": 35,
+ "tokensToConsolidationAddressTotal": 1004,
+ "otherHolders": {
+  "tokens": 3091,
+  "holders": {
+   "AGW": 260,
+   "EOA": 202
+  },
+  "tokensByType": {
+   "EOA": 1131,
+   "AGW": 1960
+  }
+ },
+ "agwSignersSharedByMultipleAGWs": {},
+ "uniqueMintRecipients": 463,
+ "tokensChangedOwnerSinceOct8": {
+  "same": 3749,
+  "new_owner": 311,
+  "extra": 20
+ },
+ "extraRecipients": [
+  {
+   "tokenId": 1521,
+   "mintTo": "0x116c04890f8203667bb934618dbf4be5b110d3f6"
+  },
+  {
+   "tokenId": 1522,
+   "mintTo": "0x116c04890f8203667bb934618dbf4be5b110d3f6"
+  },
+  {
+   "tokenId": 1601,
+   "mintTo": "0x116c04890f8203667bb934618dbf4be5b110d3f6"
+  },
+  {
+   "tokenId": 1602,
+   "mintTo": "0x116c04890f8203667bb934618dbf4be5b110d3f6"
+  },
+  {
+   "tokenId": 1603,
+   "mintTo": "0x116c04890f8203667bb934618dbf4be5b110d3f6"
+  },
+  {
+   "tokenId": 1604,
+   "mintTo": "0x116c04890f8203667bb934618dbf4be5b110d3f6"
+  },
+  {
+   "tokenId": 1605,
+   "mintTo": "0x116c04890f8203667bb934618dbf4be5b110d3f6"
+  },
+  {
+   "tokenId": 1606,
+   "mintTo": "0x116c04890f8203667bb934618dbf4be5b110d3f6"
+  },
+  {
+   "tokenId": 1607,
+   "mintTo": "0x116c04890f8203667bb934618dbf4be5b110d3f6"
+  },
+  {
+   "tokenId": 1608,
+   "mintTo": "0x116c04890f8203667bb934618dbf4be5b110d3f6"
+  },
+  {
+   "tokenId": 1609,
+   "mintTo": "0x116c04890f8203667bb934618dbf4be5b110d3f6"
+  },
+  {
+   "tokenId": 1610,
+   "mintTo": "0x116c04890f8203667bb934618dbf4be5b110d3f6"
+  },
+  {
+   "tokenId": 1611,
+   "mintTo": "0x116c04890f8203667bb934618dbf4be5b110d3f6"
+  },
+  {
+   "tokenId": 1612,
+   "mintTo": "0x116c04890f8203667bb934618dbf4be5b110d3f6"
+  },
+  {
+   "tokenId": 1613,
+   "mintTo": "0x116c04890f8203667bb934618dbf4be5b110d3f6"
+  },
+  {
+   "tokenId": 1614,
+   "mintTo": "0x116c04890f8203667bb934618dbf4be5b110d3f6"
+  },
+  {
+   "tokenId": 1615,
+   "mintTo": "0x116c04890f8203667bb934618dbf4be5b110d3f6"
+  },
+  {
+   "tokenId": 1616,
+   "mintTo": "0x116c04890f8203667bb934618dbf4be5b110d3f6"
+  },
+  {
+   "tokenId": 1617,
+   "mintTo": "0x116c04890f8203667bb934618dbf4be5b110d3f6"
+  },
+  {
+   "tokenId": 1618,
+   "mintTo": "0x116c04890f8203667bb934618dbf4be5b110d3f6"
+  }
+ ],
+ "anomalies": [],
+ "method": "Multicall3 aggregate3 ownerOf(0..4600) at pinned block, 250/batch, api.mainnet.abs.xyz + abstract.drpc.org; eth_getCode, EIP-1967 slot, k1ListOwners() at same block (snapshot.mjs)",
+ "blockTag": "explicit block 90311378 (latest-60 at 14:26:09 EST). The \"safe\" tag (90309216, later 90310857) was still BEFORE the setPeer pause txs (90311202-90311216), so it could not be used. Block hash 0x70e044fe...f9f4 was re-read from a second RPC and matched.",
+ "pauseTxBlocks": [
+  90311202,
+  90311204,
+  90311208,
+  90311210,
+  90311211,
+  90311216
+ ],
+ "vaultIdsAddedSinceDec14Snapshot": {
+  "ids": [
+   1521,
+   1522,
+   1601,
+   1602,
+   1603,
+   1604,
+   1605,
+   1606,
+   1607,
+   1608,
+   1609,
+   1610,
+   1611,
+   1612,
+   1613,
+   1614,
+   1615,
+   1616,
+   1617,
+   1618
+  ],
+  "destEid": 30101,
+  "owner": "0x116c04890f8203667bb934618dbf4be5b110d3f6",
+  "onEthTwin": false,
+  "resolution": "MC Dec 14 14:53 EST: mint on Base to 0x116c (extra-recipients-90311378.csv). ETH minter still has peers[30324]=vault, so the ETH delivery is still possible until blocked."
+ }
+}
