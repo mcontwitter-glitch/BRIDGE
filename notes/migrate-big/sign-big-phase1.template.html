@@ -65,7 +65,7 @@ const ABI = ['function ownerPrepareBigNeighbors() returns (address)', 'function 
   'function setNameAndSymbol(string,string)', 'function name() view returns (string)', 'function symbol() view returns (string)'];
 let I;
 function log(m) { const l = $('log'); l.textContent += new Date().toLocaleTimeString() + '  ' + m + '\n'; l.scrollTop = l.scrollHeight; }
-const link = (h) => '<a target="_blank" rel="noopener" href="https://basescan.org/tx/' + h + '">' + h.slice(0, 10) + '…' + h.slice(-6) + '</a>';
+const link = (h) => !h ? '(no hash yet)' : '<a target="_blank" rel="noopener" href="https://basescan.org/tx/' + h + '">' + h.slice(0, 10) + '…' + h.slice(-6) + '</a>';
 const addr = (a) => '<a target="_blank" rel="noopener" href="https://basescan.org/address/' + a + '">' + a + '</a>';
 function setSt(id, cls, html) { const e = $(id); e.className = 'st ' + cls; e.innerHTML = html; }
 const ownerOk = () => account && account.toLowerCase() === D.owner.toLowerCase();
@@ -100,7 +100,7 @@ function render() {
   $('implLbl').textContent = st.impl || (upgraded ? implOnChain : '(set after 1a)');
   $('oldImplLbl').textContent = D.oldImpl + (implOnChain ? ' (now: ' + implOnChain + ')' : '');
   $('twinLbl').innerHTML = twin ? addr(twin) : '(created in 1c)';
-  stepSt('st-deploy', deployed, '✓ ' + (st.impl || implOnChain).slice(0, 12) + '…', 'deploy');
+  stepSt('st-deploy', deployed, '✓ ' + ((st.impl || implOnChain) || '').slice(0, 12) + '…', 'deploy');
   stepSt('st-upgrade', upgraded, '✓ proxy runs the new impl', 'upgrade');
   stepSt('st-prepare', !!twin, '✓ twin ' + (twin || '').slice(0, 12) + '…', 'prepare');
   stepSt('st-name', named, '✓ "' + NAME + '" / "' + SYMBOL + '"', 'name');

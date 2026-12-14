@@ -34,6 +34,8 @@ data = {
 tpl = open('sign-big-phase1.template.html').read()
 out = tpl.replace('/*__PHASE1_DATA__*/null', json.dumps(data, separators=(',', ':')).replace('</', '<\\/'))
 assert out != tpl
+sys.path.insert(0, os.path.join(root, 'notes', 'vendor')); import inline_ethers
+out = inline_ethers.inline(out)  # ethers 6.13.4 inline: no CDN needed (MetaMask mobile)
 open('sign-big-phase1.html', 'w').write(out)
 json.dump({k: v for k, v in data.items() if k != 'implBytecode'}, open('phase1-args.json', 'w'), indent=1)
 print(f"wrote sign-big-phase1.html: impl {len(bc)//2-1} B, keccak {data['implBytecodeKeccak']}, oldImpl {OLD_IMPL}, solc {solc_lbl}")
