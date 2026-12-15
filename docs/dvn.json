@@ -80,7 +80,7 @@
     "33139": "150000000000000000000"
   },
   "lzReceiveGas": 1,
-  "lockPaused": false,
+  "lockPaused": true,
   "returnPaused": false,
   "batchMint": {
     "note": "Destination verifyAndCommitBatch available on all routes.",
@@ -94,5 +94,6 @@
       "30101": "0x3e70b0695ecd987c7c2a52ca1edc0979355a0d18"
     },
     "vaultImpl": "0x2a945112ffFeEa7CA5AB7Aec9c75DdEDf00DC507"
-  }
+  },
+  "lockPausedReason": "Abstract bridging is retired. Big Neighbors and LIL FOOTS have moved to Base as home. Use the bridge on the MultiSea marketplace instead."
 }
