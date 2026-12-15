@@ -60,7 +60,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}td{padding:3px 4px;bord
 'use strict';
 const PROGRAM = 'ELFn27BHnJV5MxtpwsZSebgfjRqFwfHEf2Ar3gzGD2LH';
 const STORE = '3QrDPzgECtVhH3Lh8BPhgUXceLoZUakbVLkAeJ8nEMUY';
-const NEW_APPROVER = '0xdd18e947f2f039fab9c0bBCe27438011e459eaa1';
+const NEW_APPROVER = '0xdd18e947f2f039fab9c0bbce27438011e459eaa1';
 const SET_CONFIG = [0x6c, 0x9e, 0x9a, 0xaf, 0xd4, 0x62, 0x34, 0x42];
 const RPCS = ['https://solana-rpc.publicnode.com', 'https://api.mainnet-beta.solana.com'];
 const $ = id => document.getElementById(id);
@@ -269,7 +269,7 @@ function bind() {
       await simulate();
       const sig = await signAndSend();
       const c = await readStore(); S.cfg = c;
-      const ok = c.approver.toLowerCase() === NEW_APPROVER;
+      const ok = c.approver.toLowerCase() === NEW_APPROVER.toLowerCase();
       const unchanged = true;
       const res = $('result');
       if (res) res.innerHTML = 'Transaction: <a class="mono" target="_blank" rel="noopener" href="https://solscan.io/tx/' + esc(sig) + '">' + esc(sig) + '</a><br>' + (ok ? '<span class="ok">✓ On-chain approver is now ' + esc(c.approver) + '</span>' : '<span class="err">Approver on-chain is ' + esc(c.approver) + '</span>') + '<br>Fee recipient ' + esc(c.feeRecipient) + ', fee ' + esc(c.feeBps) + ' bps, move fee ' + esc(c.moveFee) + ', gas ' + esc(c.gas.map(String).join(', '));
